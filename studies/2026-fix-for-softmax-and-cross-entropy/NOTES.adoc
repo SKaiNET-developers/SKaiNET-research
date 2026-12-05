@@ -1,0 +1,116 @@
+= Notes
+
+== Reading notes (arXiv:2610.31642v3, HTML version)
+
+* Section 2: softmax collapse. Margin `m = z_t - log(sum of exp(z_j), j != t)`. Exact gradient
+  `g_t = -exp(-m) / (1 + exp(-m))`. Standard code computes `q_t - 1`, which is 0 once
+  `1 + exp(-m)` rounds to 1. Cliffs: about 5.5 (bf16), 16.6 (fp32), 36.7 (fp64).
+* The fix for the hard target: `L = softplus(-m)` with `m = -LSE_{j != t}(z_j - z_t)`, and
+  `g_t = -(sum of g_j, j != t)`. For `log_softmax`: shift by the largest logit, set that entry to
+  exactly 0, subtract `log1p` of the sum of the others.
+* Section 3: softmax cancellation, and the form from `delta = z_S - z_T` (Eq. 9). The gradient is
+  made zero-sum with `g = u - q * sum(u)`. The loss sets it with a stop-gradient.
+* Erratum of v3: an earlier listing used `softplus(log s)`, which differentiates through `log 0`
+  when all but one logit is `-inf`; the fix is `log1p(s)`. Credited to Maaz (2026), arXiv:2610.36427.
+* Section 6 compares against a uniform zero-sum projection (Liu et al. 2026, arXiv:2605.06152:
+  "subtract the mean logit gradient") and StableMax (Prieto et al. 2025).
+* The paper names no code repository. Its code is printed in the paper (JAX, optax).
+* The paper says nothing about compilers, fast-math, hardware, export formats or frameworks
+  other than naming JAX, PyTorch and TensorFlow as having the standard form.
+
+== What the paper leaves unsaid
+
+To be settled from the PDF and its figures before the experiment that needs it. Until then these
+are open, and every choice we make is written here.
+
+* Fig. 2: architecture, learning rate, betas, batch size and number of steps are not in the text.
+* Fig. 4: the epsilon values other than 0.
+* Table 1: the number of seeds. The HTML shows "33-55 seeds", most likely "3-5".
+* Table 1 and Fig. 5-6: batch size beyond "full-batch", parameter count, initialisation.
+* Fig. 2 uses weight decay 0 for `a^2 + b^2 mod 97`; Fig. 6 uses 0.2 for the same task.
+
+== Assumptions made so far
+
+* The inputs of the worked examples are the float32 numbers nearest to the decimals the paper
+  prints. `2 - 1e-7` in float32 is `1.9999999` (a step of `1.19e-7` below 2). The reference is
+  computed from those float32 numbers, so it differs in the fifth digit from a reference computed
+  from the decimals.
+
+== Findings
+
+Measured by E01, E02 and E03 with SKaiNET 0.67.0, FP32.
+
+* *The cliff of log-softmax depends on the size of the logits.* 0.67.0 computes
+  `z_k - (z_max + log(sum of exp(z_j - z_max)))`. The small logarithm is added to `z_max` first,
+  so it is lost at the rounding of `z_max`. With logits `(g/2, -g/2, -g/2)` the largest entry is
+  exactly zero from a margin of 15.3 (`z_max = 8`), not 16.6. A sweep over the size of the logits
+  at a fixed margin would show this directly; it is not written yet.
+* *Inaccurate long before zero.* The relative error of the largest entry of log-softmax, and of
+  the gradient at the target, is above `1e-4` from a margin of 7.3.
+* *JS is a different machine.* A Kotlin `Float` is a JavaScript number, a double; a value is
+  rounded to float32 when it is stored in a tensor. Log-softmax is zero from a margin of 34.3.
+  The gradient of the cross-entropy at the target is `-5.96e-8` at the first worked example
+  (reference `-3.046e-8`) and zero from 17.8.
+* *Targets otherwise agree.* JVM and wasmJs: every bit of every measured value. macosArm64: two
+  values of the sweep (`softmax_gradient`) differ by one rounding step.
+* *Minus infinity.* `CrossEntropyLoss` returns not-a-number for the loss and for every entry of
+  the gradient as soon as one logit is `-inf`, also when that class is not the target.
+  `logSoftmax` itself is right. The loss multiplies log-softmax by a one-hot selector, and
+  `0 * -inf` is not a number. Checked on the development branch of SKaiNET after pull request
+  1651 as well: still there. To be reported upstream.
+* *The compiled path has the cliffs of the paper.* Through StableHLO and IREE (E04), where a
+  narrow float is rounded after every operation: bf16 5.8, fp16 7.3, fp32 16.3. The fp32 cliff of
+  the compiled module (16.3) is not that of the CPU kernel (15.3): the export subtracts `z_max`
+  first, the kernel of 0.67.0 does not. Two implementations of one operation in one framework,
+  one release, two cliffs.
+* *A float has no single text.* The JVM prints `7.450581e-9` and Kotlin/Native `7.4505806e-9` for
+  the same float32; JS prints the widened double. Records store the bit patterns (`...Bits`), and
+  targets are compared by those.
+* *The second defect and the interface.* Given the probabilities `p` of the teacher as float32
+  numbers, the exact gradient `q - p` at equal logits is the rounding error of `p`, not zero. A
+  loss that receives `p` cannot return zero there. The form of the paper needs the teacher's
+  logits, which is why SKaiNET got a separate `DistillationLoss(studentLogits, teacherLogits)`.
+
+== Related work
+
+From a first search on 2026-12-05. Each paper was read through a summary of its page, not in
+full; read it before citing a detail from it.
+
+* Liu, Cao, Li, Zhou (2026), _Grokking or Glitching? How Low-Precision Drives Slingshot Loss
+  Spikes_, arXiv:2605.06152. Slingshot spikes as a float artefact: the gradient of the correct
+  class rounds to zero. Their zero-sum projection is `g - (1/K) sum(g)`, uniform, and presented as
+  a diagnostic. An appendix guesses that framework and hardware explain a failed reproduction.
+* Prieto, Barsbey, Mediano, Birdal (2025), _Grokking at the Edge of Numerical Stability_, ICLR,
+  arXiv:2501.04697. Defines softmax collapse; StableMax. Appendix I: a re-implementation of
+  `log_softmax` that bypasses PyTorch's kernel keeps learning past a loss of zero. The closest
+  precedent for "not the formula alone"; one observation, not about targets or compilers.
+* Maaz (2026), _Property-Based Testing for Robust Softmax and Cross-Entropy_, arXiv:2610.36427.
+  Two invariants (Jacobian rows sum to zero; zero gradient at equal logits), PyTorch, float64, CPU.
+  The oracle is the invariant, not a high-precision value. Finds a not-a-number Jacobian in the
+  fix of the paper near the largest float.
+* Qiu, Yao (2026), _Why Low-Precision Transformer Training Fails: An Analysis on Flash Attention_,
+  ICLR, arXiv:2510.04212. bf16 failures from biased rounding when the row maximum of softmax
+  repeats. Reported as independent of hardware.
+* Compilers and backends changing numerics in general: Schlögl, Hofer, Böhme (NeurIPS 2023) on
+  inference frameworks; a PyTorch developer post (2024) on fused multiply-add making compiled
+  softmax differ from eager; S. Byrne, "Beware of fast-math". None found that has a softmax
+  gradient across compilation targets, or fast-math undoing a log-softmax.
+
+What this means for a paper of our own: the defects, their fixes and the cliff per float type are
+published. That compilers and backends change numerics is known in general. Not found: the cliff
+of one source measured across targets, a fast-math case on log-softmax, a restatement of the fix
+for a compiler without arg-max. The search was about eight queries and is not exhaustive; issue
+trackers were not searched.
+
+== For the IREE developers
+
+Things seen in IREE while measuring. None is a defect of IREE that changes a result of this
+study. Each needs a minimal case before it is reported; reporting is done by the maintainers.
+
+* `iree-run-module --output=@file.npy` refuses a bf16 result ("unsupported data encoding"). The
+  study reads bf16 from the text output, which has six digits.
+* The package `iree-base-compiler==3.11.0` reports itself as `3.11.0rc20260316`.
+
+== Deviations from the paper
+
+None yet.

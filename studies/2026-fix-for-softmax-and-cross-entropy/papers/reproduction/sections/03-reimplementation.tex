@@ -1,0 +1,34 @@
+\section{Re-implementation in \skainet}
+
+The code of the paper is written for JAX. This study shares no code with it. \skainet{} has its
+own tensor kernels in Kotlin and C, and its own reverse-mode differentiation on a tape of tensor
+operations.
+
+\paragraph{Reference.} A measurement is compared with the definition of the quantity, evaluated
+in decimal arithmetic with 50 digits from the float32 inputs (\code{common/oracle}). It is not
+compared with another framework: PyTorch 2.3.1 has both defects, so its answer would confirm them.
+
+\paragraph{Inputs.} The inputs of a worked example are the float32 numbers nearest to the
+decimals the paper prints. The reference is computed from those float32 numbers.
+
+\paragraph{Where \skainet{} does not follow the paper.} The complete record is
+\code{DIFFERENCES.adoc} of the study. The three points that matter for reading the results:
+
+\begin{itemize}
+  \item \emph{Cross-entropy with a class index.} \citet{barron2026softmaxfix} give a loss of its
+    own that takes the target out of the sum. \skainet{} leaves the loss as it is and corrects the
+    backward rules of softmax and log-softmax: after the usual formula, $g \leftarrow g - q \sum_k
+    g_k$. In exact arithmetic the sum is zero. In floating point the dominating entry receives
+    minus the sum of the others. The paper uses this weighted form inside its soft-target fix only,
+    and compares the hard-target fix against a uniform projection, $g - \operatorname{mean}(g)$.
+  \item \emph{The compiled form.} The log-softmax of the paper finds the largest logit with an
+    arg-max. The StableHLO export of \skainet{} counts the $n$ entries equal to the maximum and
+    uses $\log n + \operatorname{log1p}(s / n)$, with $s$ the sum of the exponentials of the others.
+  \item \emph{Targets that are probabilities.} The form of the paper needs the logits of the
+    teacher. \skainet{} has it as a separate loss that takes both sets of logits, with the value
+    $T^2 \operatorname{KL}(p \,\|\, q)$; its loss that takes probabilities is unchanged.
+\end{itemize}
+
+None of the three is measured in this draft: they are in \skainet{} after release 0.67.0.
+
+\emph{To be written with the experiments: the model, the loss variants, the optimiser.}

@@ -32,7 +32,7 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace build
 
       - name: Run the experiments of every study on the JVM
-        run: ./gradlew --no-daemon --stacktrace :studies:2026-barron-softmax-fix:run
+        run: ./gradlew --no-daemon --stacktrace :studies:2026-fix-for-softmax-and-cross-entropy:run
 
       - name: Upload test reports
         if: failure()
@@ -62,14 +62,14 @@ jobs:
         run: tools/iree/bin/iree-run compiler compile -- --version
 
       - name: Run E04 of the softmax study
-        run: ./gradlew --no-daemon --stacktrace :studies:2026-barron-softmax-fix:run --args="E04"
+        run: ./gradlew --no-daemon --stacktrace :studies:2026-fix-for-softmax-and-cross-entropy:run --args="E04"
 
       # The committed results were measured on another machine. The values may differ in a last
       # digit; the margins at which a quantity is lost may not.
       - name: Compare the margins with the committed results
         run: |
           status=0
-          for file in studies/2026-barron-softmax-fix/results/E04/*/iree-llvm-cpu/*/records.jsonl; do
+          for file in studies/2026-fix-for-softmax-and-cross-entropy/results/E04/*/iree-llvm-cpu/*/records.jsonl; do
             fields='[.collapseMargin, .firstInaccurateMargin, .underflowMargin]'
             new="$(jq -c "$fields" "$file")"
             old="$(git show "HEAD:$file" | jq -c "$fields")"

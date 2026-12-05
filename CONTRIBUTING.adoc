@@ -2,12 +2,20 @@
 
 == Start
 
-. Copy `template/` to `studies/<year>-<first author>-<slug>/`, for example `studies/2026-barron-softmax-fix/`.
+. Copy `template/` to `studies/<year>-<title of the paper>/`, for example
+  `studies/2026-fix-for-softmax-and-cross-entropy/` for _A Fix for Softmax and Cross-Entropy_ (2026). The directory
+  is named after the paper the study starts from, by the year and the title in lower case with
+  hyphens, shortened when the title is long. The authors and the identifier are in `STUDY.yaml`.
 . Add the study to `settings.gradle.kts` (`study("<directory>")`) and to the table in `README.adoc`.
 . Fill in `STUDY.yaml`: the paper, its licence, the licence of its code, the SKaiNET version.
 . Read the paper to the end before writing code. Write into `NOTES.adoc` what it claims, what it
   leaves unsaid (hyperparameters, seeds), and every assumption you make for it.
 . List the claims in `CLAIMS.adoc`, one row each, with the figure or table they come from.
+. Keep `DIFFERENCES.adoc` while you work: every point at which the implementation or the measurement
+  is not that of the paper, the reason, and whether its effect is measured. Write it when the
+  difference is made, not at the end.
+. Cite the paper as its authors give it (their BibTeX entry, key included), in `DIFFERENCES.adoc`
+  and in `refs.bib` of every paper of the study.
 
 == An experiment
 
