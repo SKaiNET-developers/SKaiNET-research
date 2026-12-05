@@ -1,4 +1,4 @@
-# Included by the Makefile of a report: include ../../../common/paper-kit/paper.mk
+# Included by the Makefile of a paper: include ../../../../common/paper-kit/paper.mk
 # `make` builds main.pdf with the LaTeX of this machine; `make docker` builds it in a container.
 
 MAIN ?= main

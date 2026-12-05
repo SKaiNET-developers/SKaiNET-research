@@ -25,14 +25,15 @@ class StudyRunnerTest {
     @Test
     fun records_are_written_per_target_and_float_type_and_a_second_run_gives_the_same_files() {
         val study = Files.createTempDirectory("study")
-        val runner = StudyRunner(study, listOf(Sample), mapOf("skainet" to "0.0.0")) { record ->
+        val writer = ResultWriter(study, "lib-0.0.0", mapOf("lib" to "0.0.0"))
+        val runner = StudyRunner(writer, listOf(Sample)) { record ->
             record.copy(values = record.values + ("checked" to true))
         }
-        val first = runner.run(arrayOf("E99")).associateWith { Files.readString(it) }
-        val second = runner.run(emptyArray()).associateWith { Files.readString(it) }
+        val first = runner.run(listOf("E99")).associateWith { Files.readString(it) }
+        val second = runner.run(emptyList()).associateWith { Files.readString(it) }
         assertEquals(first, second)
 
-        val fp32 = study.resolve("results/E99/jvm/fp32/records.jsonl")
+        val fp32 = study.resolve("results/E99/lib-0.0.0/jvm/fp32/records.jsonl")
         assertEquals(
             listOf(
                 """{"experiment":"E99","case":"first","target":"jvm","floatType":"fp32","seed":null,"measured":[1.5,-18],"checked":true}""",
@@ -40,16 +41,24 @@ class StudyRunnerTest {
             ),
             Files.readAllLines(fp32),
         )
-        assertTrue(Files.exists(study.resolve("results/E99/jvm/bf16/records.jsonl")))
-        val environment = Files.readString(study.resolve("results/E99/jvm/environment.json"))
-        assertTrue(""""versions":{"skainet":"0.0.0"}""" in environment, environment)
+        assertTrue(Files.exists(study.resolve("results/E99/lib-0.0.0/jvm/bf16/records.jsonl")))
+        val environment = Files.readString(study.resolve("results/E99/lib-0.0.0/jvm/environment.json"))
+        assertTrue(""""versions":{"lib":"0.0.0"}""" in environment, environment)
+
+        // What was written reads back as the same records.
+        val read = Files.readAllLines(fp32).map { JsonReader.record(it) }
+        assertEquals(listOf("first", "second"), read.map { it.case })
+        assertEquals(20261205L, read[1].seed)
+        assertEquals(listOf(1.5, -18L), read[0].values["measured"])
+        assertEquals(Files.readAllLines(fp32), read.map { it.toJsonLine() })
         assertTrue(System.getProperty("user.name") !in environment || System.getProperty("user.name").length < 3, "no user name in the environment")
     }
 
     @Test
     fun an_unknown_experiment_is_an_error() {
-        val runner = StudyRunner(Files.createTempDirectory("study"), listOf(Sample), emptyMap())
-        assertFailsWith<IllegalArgumentException> { runner.run(arrayOf("E01")) }
+        val runner = StudyRunner(ResultWriter(Files.createTempDirectory("study"), "set", emptyMap()), listOf(Sample))
+        assertFailsWith<IllegalArgumentException> { runner.run(listOf("E01")) }
+        assertFailsWith<IllegalArgumentException> { ResultWriter(Files.createTempDirectory("study"), "a/b", emptyMap()) }
     }
 
     @Test

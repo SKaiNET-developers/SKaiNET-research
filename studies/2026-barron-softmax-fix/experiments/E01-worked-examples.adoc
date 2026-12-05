@@ -37,6 +37,6 @@ The JVM runner adds `expected`, `maxRelativeError` and `defect` to every record.
 
 == Result files
 
-`results/E01/<target>/fp32/records.jsonl`. The JVM file is written by the runner. The records of
-the other targets are printed by the test of the experiment (`RESULT {...}`); collecting them into
-files is part of E02.
+`results/E01/skainet-<version>/<target>/fp32/records.jsonl`. The JVM file is written by the Gradle
+task `run`. The records of the other targets are printed by the test of the unit-level
+experiments and written by the task `collect`.

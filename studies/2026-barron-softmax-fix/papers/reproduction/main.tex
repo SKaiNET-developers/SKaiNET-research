@@ -1,0 +1,34 @@
+\documentclass[11pt]{article}
+\input{../../../../common/paper-kit/preamble}
+
+\title{Softmax collapse and cancellation outside Python:\\
+a reproduction of Barron et al.\ (2026) with \skainet}
+\input{authors}
+\date{Draft. Not for citation.}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\citet{barron2026softmaxfix} show that the standard computation of softmax, log-softmax and cross-entropy
+has two numerical defects in its gradient, and give forms without them. This report repeats
+their measurements with \skainet, a machine learning framework written in Kotlin that runs on the
+JVM, in the browser and as a native binary, and that compiles models through StableHLO. It states
+which claims of the paper it could reproduce, describes how the fix was carried into the
+framework, and reports what happens to the fix on targets and in a compiler that the paper does
+not consider. \emph{This draft holds the unit-level measurements before the fix.}
+\end{abstract}
+
+\input{sections/01-original}
+\input{sections/02-scope}
+\input{sections/03-reimplementation}
+\input{sections/04-results}
+\input{sections/05-beyond}
+\input{sections/06-cost}
+\input{sections/07-limitations}
+\input{sections/08-reproducibility}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,22 @@
+\section{The original paper}
+
+With logits $z \in \mathbb{R}^C$, a target class $t$ and $q = \operatorname{softmax}(z)$, the
+cross-entropy $L = -\log q_t$ has the gradient $g_k = q_k - [k = t]$, which sums to zero.
+\citet{barron2026softmaxfix} define the margin
+\[
+  m = z_t - \log \sum_{j \ne t} e^{z_j},
+  \qquad\text{so that}\qquad
+  g_t = -\frac{e^{-m}}{1 + e^{-m}} .
+\]
+The standard implementation computes $g_t$ as $q_t - 1$. Once $1 + e^{-m}$ rounds to $1$, $q_t$ is
+exactly $1$ and $g_t$ is exactly $0$, while the other entries of the gradient are small and
+correct. The paper calls this \emph{softmax collapse} and gives the margin at which it sets in as
+about $5.5$ in bf16, $16.6$ in fp32 and $36.7$ in fp64.
+
+The second defect, \emph{softmax cancellation}, concerns targets that are the probabilities
+$p = \operatorname{softmax}(z_T)$ of a teacher. The gradient $q - p$ is the difference of two
+nearly equal numbers when the student is close to the teacher, and it is not zero when the two
+sets of logits are equal.
+
+The paper gives forms without either defect, and reports their effect on training with Adam:
+loss spikes, generalisation after memorisation, and distillation.

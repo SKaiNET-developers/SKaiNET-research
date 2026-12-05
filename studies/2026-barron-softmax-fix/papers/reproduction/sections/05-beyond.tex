@@ -1,0 +1,43 @@
+\section{Beyond the paper: targets and the compiled path}
+\label{sec:beyond}
+
+\subsection{One source, four targets}
+
+The experiments are one Kotlin source, compiled for the JVM, for macOS as a native binary, for
+WebAssembly and for JavaScript. The JVM and WebAssembly agree in every bit of every measured
+value of E01, E02 and E03. The native binary differs from them in two values of the sweep, by
+one rounding step, and has the same cliffs. JavaScript is different throughout
+(Table~\ref{tab:e01targets} and Table~\ref{tab:e02}).
+
+\begin{table}[ht]
+  \centering
+  \small
+  \generated{e01-targets-skainet-0.67.0}
+  \caption{The first worked example, logits $(9, -9, -9)$ with target $0$, at the dominating
+    logit, per target, with \skainet{} 0.67.0 in FP32.}
+  \label{tab:e01targets}
+\end{table}
+
+On the JavaScript target a Kotlin \code{Float} is a JavaScript number, a double. A value is
+rounded to float32 when it is stored in a tensor, and the arithmetic inside a kernel runs in
+double precision. Two consequences:
+
+\begin{itemize}
+  \item Log-softmax is exactly zero only from a margin of $34.3$, not $15.3$. The kernel's sum
+    and logarithm keep the small term, and it is lost later, at the rounding of a double.
+  \item The gradient of the cross-entropy is not zero at the first worked example, and it is
+    wrong: $-5.96 \cdot 10^{-8}$ where the reference is $-3.046 \cdot 10^{-8}$. The backward pass
+    forms $q - 1$ from a probability that was stored as float32, and the difference of two
+    float32 numbers next to $1$ is a multiple of their spacing. It is exactly zero from a margin
+    of $17.8$.
+\end{itemize}
+
+So the defect of the paper is not a property of a source text. The same lines have a cliff at
+$15.3$ or at $34.3$, and a gradient that is zero or wrong by a factor of two, depending on what
+the target does with a 32-bit float.
+
+\subsection{Compilers and the compiled path}
+
+\emph{Not measured yet.} To come, each with its experiment: what a compiler that may reorder
+floating point does to the fixed form; the fixed form in StableHLO and through IREE in f32, f16
+and bf16.

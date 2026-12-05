@@ -11,6 +11,7 @@ import sk.ainet.lang.tensor.data.DenseTensorDataFactory
 import sk.ainet.lang.tensor.withRequiresGrad
 import sk.ainet.lang.trace.GraphSink
 import sk.ainet.lang.types.FP32
+import sk.ainet.research.kit.bits
 
 /** A recording execution context on the CPU backend: operations are run and written to a gradient tape. */
 internal fun recordingContext(): DefaultGraphExecutionContext {
@@ -32,15 +33,16 @@ internal fun Tensor<*, *>.floats(): FloatArray = data.copyToFloatArray()
 internal class ValueAndGradient(val value: FloatArray, val gradient: FloatArray)
 
 /**
- * Runs [function] on a row of logits `[1, C]` in FP32, and differentiates the sum of its result
- * with respect to the logits.
+ * Runs [function] on logits of [shape] in FP32, and differentiates the sum of its result with
+ * respect to the logits.
  */
 internal fun differentiate(
+    shape: Shape,
     logits: FloatArray,
     function: DefaultGraphExecutionContext.(Tensor<FP32, Float>) -> Tensor<FP32, Float>,
 ): ValueAndGradient {
     val context = recordingContext()
-    val x = context.fromFloatArray<FP32, Float>(Shape(1, logits.size), FP32::class, logits.copyOf()).withRequiresGrad()
+    val x = context.fromFloatArray<FP32, Float>(shape, FP32::class, logits.copyOf()).withRequiresGrad()
     val (tape, result) = context.record {
         val y = context.function(x)
         y.ops.sum(y, null)
@@ -50,3 +52,13 @@ internal fun differentiate(
     val gradient = requireNotNull(x.grad) { "The tape gave the logits no gradient" }.floats()
     return ValueAndGradient(value, gradient)
 }
+
+/** [differentiate] for one row of logits, `[1, C]`. */
+internal fun differentiate(
+    logits: FloatArray,
+    function: DefaultGraphExecutionContext.(Tensor<FP32, Float>) -> Tensor<FP32, Float>,
+): ValueAndGradient = differentiate(Shape(1, logits.size), logits, function)
+
+/** The fields of a record for measured float32 values: the values, and their bit patterns, which are exact. */
+internal fun measured(values: FloatArray, name: String = "measured"): Map<String, Any?> =
+    mapOf(name to values, name + "Bits" to values.bits())

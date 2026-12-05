@@ -1,1 +1,1 @@
-Raw results, committed: <experiment>/<target>/<float type>/records.jsonl and <experiment>/<target>/environment.json.
+Raw results, committed: <experiment>/<result set>/<target>/<float type>/records.jsonl and <experiment>/<result set>/<target>/environment.json. The result set names what was measured with, for example skainet-0.67.0.

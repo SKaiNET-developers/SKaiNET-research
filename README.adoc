@@ -16,7 +16,7 @@ and as a native binary, and the compiled path through StableHLO and IREE.
 | link:studies/2026-barron-softmax-fix/README.adoc[2026-barron-softmax-fix]
 | Barron, Gnanapragasam, Tschannen (2026). _A Fix for Softmax and Cross-Entropy_. https://arxiv.org/abs/2610.31642[arXiv:2610.31642]
 | 0.67.0
-| bootstrap
+| measuring
 |===
 
 == Layout
@@ -38,8 +38,10 @@ studies/
     reference/     the authors' own code, run in Docker; the only place with Python
     kotlin/        the implementation with SKaiNET, and its experiments
     experiments/   what each experiment is and which figure or table it maps to
-    results/       raw results, committed
-    paper/         the report; its tables are generated from results/
+    results/       raw results, committed: <experiment>/<result set>/<target>/<float type>/
+    papers/
+      reproduction/  the report on the original paper; its tables are generated from results/
+      <name>/        a further paper of the study, when there is one
 ----
 
 == Run
@@ -48,7 +50,8 @@ studies/
 ----
 ./gradlew build                                              # everything, every target of this machine
 ./gradlew :studies:2026-barron-softmax-fix:run --args="E01"  # one experiment on the JVM
-make -C studies/2026-barron-softmax-fix/paper                # the report (needs LaTeX, or Docker)
+./gradlew :studies:2026-barron-softmax-fix:collect           # its unit-level experiments on the other targets
+make -C studies/2026-barron-softmax-fix/papers/reproduction  # the report (needs LaTeX, or Docker)
 ----
 
 == Rules

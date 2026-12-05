@@ -55,4 +55,12 @@ class JsonTest {
     fun the_target_has_a_name() {
         assertEquals(true, currentTarget in setOf("jvm", "js", "wasmJs", "macosArm64", "linuxX64"), currentTarget)
     }
+
+    @Test
+    fun the_bits_of_a_float_survive_a_round_trip() {
+        val values = floatArrayOf(0f, -0f, 1.5229979e-8f, -18f, Float.MIN_VALUE, Float.POSITIVE_INFINITY)
+        assertEquals(values.toList(), values.bits().floats().toList())
+        assertEquals(0x3f800000, floatArrayOf(1f).bits().single())
+        assertEquals(true, floatArrayOf(Float.NaN).bits().floats().single().isNaN())
+    }
 }

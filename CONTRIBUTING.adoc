@@ -17,8 +17,12 @@
 * It is registered in the study's `experiments` list, and described in `experiments/`.
 * A measurement is compared with `common/oracle` or with a reference written for the study, never
   only with another framework.
-* `./gradlew :studies:<study>:run --args="E0n"` writes `results/E0n/<target>/<float type>/records.jsonl`.
-  Running it again gives the same file. Commit the results with the code that produced them.
+* `./gradlew :studies:<study>:run --args="E0n"` writes
+  `results/E0n/<result set>/<target>/<float type>/records.jsonl`; the result set names the SKaiNET
+  version. Running it again gives the same file. Commit the results with the code that produced them.
+* An experiment that needs no training also runs in a test of the study on every target; the test
+  prints its records as `RESULT {...}` and `./gradlew :studies:<study>:collect` writes them to
+  `results/`. A measured float32 is stored with its bit pattern, because its text differs by target.
 
 == The authors' code
 
@@ -29,8 +33,12 @@
 
 == The report
 
-* `paper/main.tex` uses `common/paper-kit/preamble.tex` and the section files of the template.
-* Tables come from `paper/generated/`, written by the runner. Do not type a measured number.
+* A study can have more than one paper. Each is a directory under `papers/`: `papers/reproduction/`
+  is the report on the original paper; a paper with a thesis of its own gets its own directory
+  beside it and draws on the same `results/`.
+* `papers/<paper>/main.tex` uses `common/paper-kit/preamble.tex`. A reproduction keeps to the
+  section files of the template.
+* Tables come from `papers/<paper>/generated/`, written by the runner. Do not type a measured number.
 * A claim is _reproduced_, _partly reproduced_ or _not reproduced_. Write the tolerance for
   "reproduced" into `CLAIMS.adoc` before the run.
 * Say what was not done.

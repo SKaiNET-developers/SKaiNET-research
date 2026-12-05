@@ -16,5 +16,5 @@ local.properties
 *.out
 *.synctex.gz
 *.toc
-studies/*/paper/main.pdf
-template/paper/main.pdf
+studies/*/papers/*/main.pdf
+template/papers/*/main.pdf

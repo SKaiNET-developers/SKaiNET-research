@@ -13,4 +13,4 @@ skainet:
   before: "0.67.0"        # has both defects
   after: null             # the first release with SKaiNET #1648 and #1651; not released yet
 targets: [jvm, js, wasmJs, macosArm64, linuxX64]
-status: bootstrap         # bootstrap | measuring | writing | submitted
+status: measuring         # bootstrap | measuring | writing | submitted
