@@ -1,0 +1,34 @@
+= TITLE OF THE PAPER, with SKaiNET
+
+// Copy this directory to studies/<year>-<first author>-<slug>/ and replace every word in capitals.
+
+A reproduction and engineering study of
+
+____
+AUTHORS (YEAR). _TITLE_. LINK. Licence: LICENCE OF THE PAPER.
+____
+
+== The paper in four sentences
+
+WHAT IT CLAIMS, IN FOUR SENTENCES.
+
+== What this study does
+
+. WHAT IS MEASURED AGAIN.
+. WHAT IS ADDED: TARGETS, THE COMPILED PATH.
+
+link:CLAIMS.adoc[CLAIMS] lists the claims of the paper and where each stands.
+link:NOTES.adoc[NOTES] has the reading notes and every assumption.
+link:experiments/README.adoc[experiments] lists the experiments.
+
+== Status
+
+NOT STARTED.
+
+== Run
+
+[source,shell]
+----
+./gradlew :studies:STUDY-DIRECTORY:run --args="E01"
+make -C studies/STUDY-DIRECTORY/paper
+----

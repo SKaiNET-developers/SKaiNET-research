@@ -1,0 +1,19 @@
+= Claims of the paper and where each stands
+
+One row per claim. Write the tolerance for "reproduced" here before an experiment runs.
+
+[cols="1,5,2,1,4",options="header"]
+|===
+| # | Claim | Source | Experiment | Status
+
+| C1 | CLAIM, IN THE WORDS OF THE PAPER | SECTION, FIGURE OR TABLE | E01 | Not started.
+|===
+
+== Beyond the paper
+
+[cols="1,6,1,3",options="header"]
+|===
+| # | Hypothesis | Experiment | Status
+
+| H1 | WHAT THE SKAINET ECOSYSTEM MAY ADD | E0N | Not started.
+|===

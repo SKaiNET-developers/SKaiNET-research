@@ -1,0 +1,8 @@
+= Reference: the authors' code
+
+State where the code of the paper is and under which licence. Copy it here only when the licence
+allows, with the licence and the attribution; otherwise add a script that fetches a pinned commit.
+Add a `Dockerfile` that pins its dependencies and a script that writes its numbers in the record
+format of `common/study-kit`.
+
+This directory is the only place of a study with Python.

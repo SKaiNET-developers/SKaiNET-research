@@ -1,0 +1,15 @@
+id: STUDY-DIRECTORY
+paper:
+  title: "TITLE"
+  authors: ["AUTHOR"]
+  year: YEAR
+  arxiv: "ID"            # or doi:
+  version: v1
+  url: LINK
+  licence: LICENCE OF THE PAPER
+  code: "WHERE THE AUTHORS' CODE IS, AND ITS LICENCE"
+skainet:
+  before: null           # a version without a change that the study led to, when there is one
+  after: "VERSION"       # the released version the results are measured with
+targets: [jvm, js, wasmJs, macosArm64, linuxX64]
+status: bootstrap        # bootstrap | measuring | writing | submitted

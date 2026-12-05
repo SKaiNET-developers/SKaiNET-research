@@ -1,0 +1,48 @@
+= Contributing a study
+
+== Start
+
+. Copy `template/` to `studies/<year>-<first author>-<slug>/`, for example `studies/2026-barron-softmax-fix/`.
+. Add the study to `settings.gradle.kts` (`study("<directory>")`) and to the table in `README.adoc`.
+. Fill in `STUDY.yaml`: the paper, its licence, the licence of its code, the SKaiNET version.
+. Read the paper to the end before writing code. Write into `NOTES.adoc` what it claims, what it
+  leaves unsaid (hyperparameters, seeds), and every assumption you make for it.
+. List the claims in `CLAIMS.adoc`, one row each, with the figure or table they come from.
+
+== An experiment
+
+* One experiment per figure, table or printed number of the paper. Its id (`E01`, `E02`, …) never changes.
+* It is an `Experiment` of `common/study-kit`: a function from a `RunContext` to `ResultRecord`s.
+  It reads no file and writes none, so it runs on every target.
+* It is registered in the study's `experiments` list, and described in `experiments/`.
+* A measurement is compared with `common/oracle` or with a reference written for the study, never
+  only with another framework.
+* `./gradlew :studies:<study>:run --args="E0n"` writes `results/E0n/<target>/<float type>/records.jsonl`.
+  Running it again gives the same file. Commit the results with the code that produced them.
+
+== The authors' code
+
+* It goes under `reference/` of the study, with a `Dockerfile` that pins its dependencies.
+* Copy it only when its licence allows, and keep the licence and the attribution beside it.
+  Otherwise write a script that fetches a pinned commit.
+* It is run to regenerate the paper's numbers. It is not a dependency of the Kotlin code.
+
+== The report
+
+* `paper/main.tex` uses `common/paper-kit/preamble.tex` and the section files of the template.
+* Tables come from `paper/generated/`, written by the runner. Do not type a measured number.
+* A claim is _reproduced_, _partly reproduced_ or _not reproduced_. Write the tolerance for
+  "reproduced" into `CLAIMS.adoc` before the run.
+* Say what was not done.
+
+== Definition of done for a study
+
+* Every claim in `CLAIMS.adoc` has a verdict and a result file.
+* `./gradlew build` passes; the experiments run on every target the study lists.
+* The report builds from a clean checkout, and its numbers are those of `results/`.
+* The results in the report were measured with a released SKaiNET version.
+* What the study found in SKaiNET is reported upstream, and the report links it.
+
+== Commits and pull requests
+
+Work on a branch of a fork and open a pull request. Commits are signed.

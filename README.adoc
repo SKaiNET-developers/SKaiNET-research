@@ -1,0 +1,68 @@
+= SKaiNET-research
+
+Experimental implementations of research papers with https://github.com/SKaiNET-developers/SKaiNET[SKaiNET].
+
+A _study_ takes a published paper, usually one whose code is written in Python, and implements it
+again in Kotlin with SKaiNET. It measures what the paper measured, says which claims it could
+reproduce, and reports what the SKaiNET ecosystem adds: the same code on the JVM, in the browser
+and as a native binary, and the compiled path through StableHLO and IREE.
+
+== Studies
+
+[cols="2,3,1,1",options="header"]
+|===
+| Study | Paper | SKaiNET | Status
+
+| link:studies/2026-barron-softmax-fix/README.adoc[2026-barron-softmax-fix]
+| Barron, Gnanapragasam, Tschannen (2026). _A Fix for Softmax and Cross-Entropy_. https://arxiv.org/abs/2610.31642[arXiv:2610.31642]
+| 0.67.0
+| bootstrap
+|===
+
+== Layout
+
+[source]
+----
+common/
+  study-kit/       Kotlin Multiplatform: experiments, result records, seeds, statistics
+  study-kit-jvm/   the runner that writes results/, the environment record, LaTeX tables
+  oracle/          high-precision references in decimal arithmetic, no framework
+  paper-kit/       LaTeX preamble and Makefile shared by every paper
+template/          the skeleton of a study; copy it to start one
+studies/
+  <year>-<first author>-<slug>/
+    README.adoc    the paper, the claims and their status, how to run
+    STUDY.yaml     paper, licence, SKaiNET versions, targets
+    CLAIMS.adoc    claim of the paper -> experiment -> our number -> verdict
+    NOTES.adoc     reading notes, deviations from the paper, open questions
+    reference/     the authors' own code, run in Docker; the only place with Python
+    kotlin/        the implementation with SKaiNET, and its experiments
+    experiments/   what each experiment is and which figure or table it maps to
+    results/       raw results, committed
+    paper/         the report; its tables are generated from results/
+----
+
+== Run
+
+[source,shell]
+----
+./gradlew build                                              # everything, every target of this machine
+./gradlew :studies:2026-barron-softmax-fix:run --args="E01"  # one experiment on the JVM
+make -C studies/2026-barron-softmax-fix/paper                # the report (needs LaTeX, or Docker)
+----
+
+== Rules
+
+. A number in a report comes from a file in `results/`. Tables are generated; none is typed.
+. A result names what it was measured with: SKaiNET version, target, float type, seed, commit, machine.
+. A result in a report comes from a *released* SKaiNET version. Development may use a local build.
+. The reference of a measurement is the mathematics (`common/oracle`), not another framework.
+  A framework can have the defect that is being measured.
+. `reference/` is the only place with Python: the authors' code, to regenerate their numbers.
+
+link:CONTRIBUTING.adoc[CONTRIBUTING] has the steps to add a study and its definition of done.
+
+== Licence
+
+MIT, see link:LICENSE[LICENSE]. A study states the licence of the paper and of the authors' code
+in its `STUDY.yaml`; material of a paper is used under that licence and with attribution.
