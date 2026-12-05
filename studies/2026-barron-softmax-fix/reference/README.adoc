@@ -1,0 +1,15 @@
+= Reference: the authors' code
+
+The paper prints its code (JAX) in Sections 2 and 3 and names no repository. The paper is under
+CC BY 4.0, so the listings may be reproduced here with attribution.
+
+Not here yet. What goes in:
+
+* `softmax_fix.py`: the listings of the paper, transcribed from the PDF, with the citation and
+  the licence at the top. Nothing is changed in them.
+* `Dockerfile`: Python with pinned versions of `jax` and `optax`.
+* `run.py`: evaluates the listings and the standard functions on the inputs of our experiments,
+  in bf16, fp32 and fp64, and writes `results/` in the record format of `common/study-kit`.
+
+This directory is the only place of the study with Python. It regenerates the numbers of the
+paper for comparison; the Kotlin code does not depend on it.

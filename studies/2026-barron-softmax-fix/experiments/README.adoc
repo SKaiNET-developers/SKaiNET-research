@@ -1,0 +1,24 @@
+= Experiments
+
+An id never changes. An experiment that is planned has its id reserved here.
+
+[cols="1,4,3,2",options="header"]
+|===
+| Id | What it measures | Maps to | State
+
+| link:E01-worked-examples.adoc[E01] | The two worked examples, FP32, on every target | Sec. 2-3, printed values | Runs
+| E02 | A sweep of the margin: where the gradient at the target becomes zero, per float type and target, with and without the native kernel | Sec. 2, cliffs; H3, H4 | Planned
+| E03 | Edge cases: `-inf` logits, equal largest logits, a class dimension that is not the last, distillation at and near equal logits | Sec. 2-3, erratum | Planned
+| E04 | The same measurements through StableHLO and IREE, f32, f16, bf16 | H5 | Planned
+| E05 | The loss variants of the comparison, each against the reference | Sec. 6, methods | Planned
+| E06 | Grokking on `a + b mod 31`, FP32: test accuracy and final margin per variant and epsilon | Table 1 (fp32), Fig. 5 | Planned
+| E07 | Loss and margin over training: the slingshot | Fig. 2 | Planned
+| E08 | The four grokking benchmarks | Fig. 6 | Planned
+| E09 | Distillation of a teacher on `a + b mod 53` | Fig. 7 | Planned
+| E10 | The margin at equilibrium against Adam's epsilon, with LaProp | Fig. 3-4, Eq. 10-11 | Planned
+| E11 | E06 with the logits in bf16 and fp64 | Table 1 (bf16, fp64) | Planned
+| E12 | The cost of the fixed forms: time per step | "no meaningful slowdown" | Planned
+|===
+
+The parameters of an experiment are in its Kotlin source, as constants with the names the paper
+uses; this directory says what the experiment is and why it has those parameters.

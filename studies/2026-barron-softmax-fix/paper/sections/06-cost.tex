@@ -1,0 +1,6 @@
+\section{What it cost the framework}
+
+\emph{To be written.} The fix reached \skainet{} in two pull requests (issue 1646): a form of
+log-softmax that keeps the largest entry, a correction of the backward pass of softmax and
+log-softmax, and for the second defect a loss that takes the logits of both models, built on two
+new tensor operations, \code{stopGradient} and \code{log1p}.
