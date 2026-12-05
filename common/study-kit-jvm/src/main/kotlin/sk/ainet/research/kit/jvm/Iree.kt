@@ -10,10 +10,10 @@ import java.util.concurrent.TimeUnit
  * Compiles a StableHLO module with IREE and runs it.
  *
  * IREE is reached in one of two ways, see [locate]:
+ * - the wrapper `tools/iree/bin/iree-run` of this repository, which runs the pinned IREE in a
+ *   container and builds the image when it is missing;
  * - the programs `iree-compile` and `iree-run-module` themselves, as the Python packages
- *   `iree-base-compiler` and `iree-base-runtime` install them;
- * - the wrapper `bin/iree-run` of SKaiNET-IREE-tools, which runs the same pinned packages in a
- *   container.
+ *   `iree-base-compiler` and `iree-base-runtime` install them.
  *
  * An experiment that uses IREE is not part of the experiments that run by default.
  *
@@ -38,7 +38,7 @@ public class Iree(private val workDirectory: Path, private val launcher: Launche
         override fun runModule(arguments: List<String>): List<String> = listOf(program("iree-run-module")) + arguments
     }
 
-    /** The wrapper `bin/iree-run` of SKaiNET-IREE-tools, at [script]. */
+    /** The wrapper `bin/iree-run` of `tools/iree`, at [script]; `versions.env` is beside its `bin`. */
     public class Wrapper(public val script: Path) : Launcher {
         init {
             require(Files.isExecutable(script)) { "The IREE wrapper is not executable: $script" }
@@ -120,24 +120,26 @@ public class Iree(private val workDirectory: Path, private val launcher: Launche
 
         /**
          * Where IREE is, in this order:
-         * 1. the wrapper in the directory named by the environment variable `SKAINET_IREE_TOOLS`;
-         * 2. `iree-compile` and `iree-run-module` on the `PATH`;
-         * 3. the wrapper of a directory `SKaiNET-IREE-tools` beside the repository or above it.
+         * 1. the wrapper in the directory named by the environment variable `SKAINET_IREE_TOOLS`
+         *    (a directory with `bin/iree-run` and `versions.env`);
+         * 2. the wrapper of this repository, `tools/iree/bin/iree-run`, found from the working
+         *    directory upwards;
+         * 3. `iree-compile` and `iree-run-module` on the `PATH`.
          */
         public fun locate(): Launcher {
             System.getenv("SKAINET_IREE_TOOLS")?.let { return Wrapper(Path.of(it, "bin", "iree-run")) }
-            val onPath = System.getenv("PATH").orEmpty().split(java.io.File.pathSeparator).filter { it.isNotEmpty() }
-                .any { Files.isExecutable(Path.of(it, "iree-compile")) && Files.isExecutable(Path.of(it, "iree-run-module")) }
-            if (onPath) return Programs()
             var directory: Path? = Path.of("").toAbsolutePath()
             while (directory != null) {
-                val candidate = directory.resolve("SKaiNET-IREE-tools").resolve("bin").resolve("iree-run")
+                val candidate = directory.resolve("tools").resolve("iree").resolve("bin").resolve("iree-run")
                 if (Files.isExecutable(candidate)) return Wrapper(candidate)
                 directory = directory.parent
             }
+            val onPath = System.getenv("PATH").orEmpty().split(java.io.File.pathSeparator).filter { it.isNotEmpty() }
+                .any { Files.isExecutable(Path.of(it, "iree-compile")) && Files.isExecutable(Path.of(it, "iree-run-module")) }
+            if (onPath) return Programs()
             error(
-                "IREE was not found. Install the Python packages iree-base-compiler and iree-base-runtime so that " +
-                    "iree-compile and iree-run-module are on the PATH, or set SKAINET_IREE_TOOLS to a checkout of SKaiNET-IREE-tools."
+                "IREE was not found: tools/iree/bin/iree-run of this repository is missing, SKAINET_IREE_TOOLS is not set, " +
+                    "and iree-compile and iree-run-module are not on the PATH."
             )
         }
 

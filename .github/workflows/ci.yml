@@ -42,12 +42,9 @@ jobs:
           path: '**/build/reports/tests/**'
 
   compiled-path:
-    # The experiments that go through StableHLO and IREE. IREE is installed from its Python
-    # packages, in the version the studies name; the experiments themselves are Kotlin.
+    # The experiments that go through StableHLO and IREE, in the IREE image of tools/iree.
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      IREE_VERSION: "3.11.0"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,14 +55,11 @@ jobs:
           distribution: 'temurin'
           java-version: 21
 
-      - name: Install IREE
-        run: |
-          python3 -m venv "$RUNNER_TEMP/iree"
-          "$RUNNER_TEMP/iree/bin/pip" install --quiet "iree-base-compiler==$IREE_VERSION" "iree-base-runtime==$IREE_VERSION"
-          echo "$RUNNER_TEMP/iree/bin" >> "$GITHUB_PATH"
+      - name: Build the IREE image
+        run: make -C tools/iree compiler
 
       - name: IREE version
-        run: iree-compile --version
+        run: tools/iree/bin/iree-run compiler compile -- --version
 
       - name: Run E04 of the softmax study
         run: ./gradlew --no-daemon --stacktrace :studies:2026-barron-softmax-fix:run --args="E04"

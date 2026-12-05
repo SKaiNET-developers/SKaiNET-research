@@ -20,8 +20,8 @@
 * `./gradlew :studies:<study>:run --args="E0n"` writes
   `results/E0n/<result set>/<target>/<float type>/records.jsonl`; the result set names the SKaiNET
   version. Running it again gives the same file. Commit the results with the code that produced them.
-* An experiment that needs a tool outside the build (IREE) runs only when it is named, and gets a
-  CI job of its own that installs the tool in the version the study names.
+* An experiment that needs a tool outside the build (IREE, in the container of `tools/iree`) runs
+  only when it is named, and in a CI job of its own.
 * An experiment that needs no training also runs in a test of the study on every target; the test
   prints its records as `RESULT {...}` and `./gradlew :studies:<study>:collect` writes them to
   `results/`. A measured float32 is stored with its bit pattern, because its text differs by target.

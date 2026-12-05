@@ -1,0 +1,23 @@
+= The IREE compiler image
+
+The container that the experiments on the compiled path use: the pinned IREE compiler and its
+host runtime tools, from the Python packages `iree-base-compiler` and `iree-base-runtime`.
+
+* `versions.env`: the IREE version. It is the single place to change it.
+* `docker/compiler/`: the image.
+* `bin/iree-run compiler <subcommand…>`: runs the image with the current directory mounted, and
+  builds it first when it is missing. `make compiler` builds it.
+
+The driver `Iree` of `common/study-kit-jvm` finds this wrapper by itself.
+
+== Where it comes from
+
+`docker/compiler/Dockerfile` and `docker/compiler/entrypoint.sh` are copies, unchanged, from the
+repository SKaiNET-IREE-tools (commit `9b786ec`), which holds the whole family of IREE images of
+the SKaiNET projects. The wrapper and the Makefile are reduced to the compiler image. The copy
+exists so that this repository builds on its own; when SKaiNET-IREE-tools can be used from here,
+this directory goes and the driver points there. Until then, a change to the image is made in
+SKaiNET-IREE-tools first and copied.
+
+The subcommands this repository uses are `compile` and `run-module`. The image knows more
+(`compile-cpu`, `compile-vulkan`, `import-onnx`, …); see `entrypoint.sh`.
