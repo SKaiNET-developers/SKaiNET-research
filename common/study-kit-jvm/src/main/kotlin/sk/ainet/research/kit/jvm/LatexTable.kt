@@ -24,12 +24,13 @@ public class LatexTable(
         require(alignment.length == columns.size) { "One alignment letter per column: '$alignment' for ${columns.size}" }
     }
 
-    /** A row; a cell is a `Number` (formatted by [number]), null (a dash) or text. */
+    /** A row; a cell is a `Number` (formatted by [number]), null (a dash), [Tex] (taken as it is) or text (escaped). */
     public fun row(vararg cells: Any?): LatexTable {
         require(cells.size == columns.size) { "A row has ${columns.size} cells, got ${cells.size}" }
         rows += cells.map { cell ->
             when (cell) {
                 null -> "--"
+                is Tex -> cell.source
                 is Number -> number(cell)
                 else -> escape(cell.toString())
             }
@@ -50,6 +51,9 @@ public class LatexTable(
         Files.createDirectories(file.parent)
         Files.writeString(file, render(source))
     }
+
+    /** A cell that is TeX source already, for example `$-\\infty$`; it is not escaped. */
+    public class Tex(public val source: String)
 
     public companion object {
         /**
