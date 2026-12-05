@@ -39,7 +39,9 @@ studies/
     kotlin/        the implementation with SKaiNET, and its experiments
     experiments/   what each experiment is and which figure or table it maps to
     results/       raw results, committed: <experiment>/<result set>/<target>/<float type>/
-    paper/         the report; its tables are generated from results/
+    papers/
+      reproduction/  the report on the original paper; its tables are generated from results/
+      <name>/        a further paper of the study, when there is one
 ----
 
 == Run
@@ -49,7 +51,7 @@ studies/
 ./gradlew build                                              # everything, every target of this machine
 ./gradlew :studies:2026-barron-softmax-fix:run --args="E01"  # one experiment on the JVM
 ./gradlew :studies:2026-barron-softmax-fix:collect           # its unit-level experiments on the other targets
-make -C studies/2026-barron-softmax-fix/paper                # the report (needs LaTeX, or Docker)
+make -C studies/2026-barron-softmax-fix/papers/reproduction  # the report (needs LaTeX, or Docker)
 ----
 
 == Rules

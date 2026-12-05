@@ -33,8 +33,12 @@
 
 == The report
 
-* `paper/main.tex` uses `common/paper-kit/preamble.tex` and the section files of the template.
-* Tables come from `paper/generated/`, written by the runner. Do not type a measured number.
+* A study can have more than one paper. Each is a directory under `papers/`: `papers/reproduction/`
+  is the report on the original paper; a paper with a thesis of its own gets its own directory
+  beside it and draws on the same `results/`.
+* `papers/<paper>/main.tex` uses `common/paper-kit/preamble.tex`. A reproduction keeps to the
+  section files of the template.
+* Tables come from `papers/<paper>/generated/`, written by the runner. Do not type a measured number.
 * A claim is _reproduced_, _partly reproduced_ or _not reproduced_. Write the tolerance for
   "reproduced" into `CLAIMS.adoc` before the run.
 * Say what was not done.

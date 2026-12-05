@@ -10,10 +10,12 @@ import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 
 /**
- * The tables of the report, written from the result files of one result set. They are made from
- * what is on disk, so a table holds the records of every target that has been collected.
+ * The tables of a paper of the study, written from the result files of one result set. They are
+ * made from what is on disk, so a table holds the records of every target that has been collected.
+ *
+ * @param paper the directory of the paper under `papers/`; the tables go to its `generated/`
  */
-class Tables(private val study: Path, private val resultSet: String) {
+class Tables(private val study: Path, private val resultSet: String, private val paper: String = "reproduction") {
 
     /** The targets in the order of the tables; a target without results is left out. */
     private val targetOrder = listOf("jvm", "macosArm64", "linuxX64", "wasmJs", "js")
@@ -32,7 +34,7 @@ class Tables(private val study: Path, private val resultSet: String) {
         val written = mutableListOf<Path>()
         fun write(name: String, source: String, table: LatexTable?) {
             if (table == null) return
-            val file = study.resolve("paper/generated/$name-$resultSet.tex")
+            val file = study.resolve("papers/$paper/generated/$name-$resultSet.tex")
             table.write(file, source = "$source ($resultSet)")
             written.add(file)
         }

@@ -15,7 +15,7 @@ import kotlin.io.path.name
  * - `collect <directory>`: reads the records that the tests of the other targets printed
  *   (`<directory>/<test task>.jsonl`), adds the reference, and writes them to `results/`.
  *
- * Both write the tables of the report again, from everything that is in `results/`.
+ * Both write the tables of the paper `papers/reproduction` again, from everything that is in `results/`.
  */
 fun main(args: Array<String>) {
     val study = Path.of("").toAbsolutePath()

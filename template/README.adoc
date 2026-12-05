@@ -30,5 +30,5 @@ NOT STARTED.
 [source,shell]
 ----
 ./gradlew :studies:STUDY-DIRECTORY:run --args="E01"
-make -C studies/STUDY-DIRECTORY/paper
+make -C studies/STUDY-DIRECTORY/papers/reproduction
 ----
