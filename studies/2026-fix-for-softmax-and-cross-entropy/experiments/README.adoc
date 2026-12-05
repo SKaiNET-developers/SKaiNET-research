@@ -18,6 +18,8 @@ An id never changes. An experiment that is planned has its id reserved here.
 | E10 | The margin at equilibrium against Adam's epsilon, with LaProp | Fig. 3-4, Eq. 10-11 | Planned
 | E11 | E06 with the logits in bf16 and fp64 | Table 1 (bf16, fp64) | Planned
 | E12 | The cost of the fixed forms: time per step | "no meaningful slowdown" | Planned
+| link:E13-logit-size.adoc[E13] | The cliff of log-softmax against an offset on every logit, FP32, on every target and through IREE | Sec. 2 gives the cliff as a property of the margin; H9 | Runs
+| link:E14-compiler.adoc[E14] | Four forms of log-softmax in C under a compiler, with and without fast-math | Not in the paper; H3 | Runs when named (needs a C compiler); in CI
 |===
 
 The parameters of an experiment are in its Kotlin source, as constants with the names the paper

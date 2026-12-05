@@ -7,9 +7,10 @@ type and the seed, and \code{environment.json} beside it names the commit and th
 {\small
 \begin{verbatim}
 S=studies/2026-fix-for-softmax-and-cross-entropy
-./gradlew :studies:${S#studies/}:run               # E01-E03 on the JVM
-./gradlew :studies:${S#studies/}:collect           # E01-E03, other targets
+./gradlew :studies:${S#studies/}:run               # E01-E03, E13 on the JVM
+./gradlew :studies:${S#studies/}:collect           # the same, other targets
 ./gradlew :studies:${S#studies/}:run --args="E04"  # needs Docker
+./gradlew :studies:${S#studies/}:run --args="E14"  # needs a C compiler
 make -C $S/papers/reproduction
 \end{verbatim}
 }

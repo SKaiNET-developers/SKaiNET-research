@@ -25,7 +25,9 @@ object Reference {
     fun enrich(record: ResultRecord): ResultRecord = when (record.experiment) {
         E01WorkedExamples.id -> workedExample(record)
         E02MarginSweep.id -> marginSweep(record)
-        E04CompiledPath.ID -> compiledSweep(record)
+        E04CompiledPath.ID -> if (record.case.endsWith("by_logit_size")) logitSize(record) else compiledSweep(record)
+        E13LogitSize.id -> logitSize(record)
+        E14Compiler.ID -> marginSweep(record)
         E03EdgeCases.id -> edgeCase(record)
         else -> record
     }
@@ -130,7 +132,9 @@ object Reference {
         val first = listOf(BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO)
 
         // series name → the reference of each row
-        val series: Map<String, List<BigDecimal>> = when (record.case) {
+        // E14: every case is the largest entry of log-softmax, computed by a form in C.
+        val case = if (record.experiment == E14Compiler.ID) "log_softmax_largest_entry" else record.case
+        val series: Map<String, List<BigDecimal>> = when (case) {
             "log_softmax_largest_entry" -> mapOf("measured" to rows.map { SoftmaxOracle.logSoftmax(it)[0] })
             "cross_entropy_gradient" -> rows.map { SoftmaxOracle.crossEntropyGradient(it, 0) }.let { g ->
                 mapOf("atTarget" to g.map { it[0] }, "atOther" to g.map { it[1] })
@@ -208,6 +212,57 @@ object Reference {
                     inType[it] != 0.0 && BigDecimal(measured[it]).subtract(expected[it]).abs().divide(expected[it].abs(), division).toDouble() > tolerance
                 },
                 "underflowMargin" to firstMargin { inType[it] == 0.0 },
+                "notANumber" to measured.any { it.isNaN() },
+            ),
+        )
+    }
+
+    // ---------------------------------------------------------------- E13
+
+    /**
+     * The sweep with an offset on every logit. The reference does not depend on the offset. Added
+     * to the record, with one entry per offset:
+     * - `offsetValues`: the offsets;
+     * - `collapseMargins`: the smallest margin at which the measured value is exactly zero while
+     *   the reference is a float32 that is not; `null` when that does not happen up to the
+     *   largest margin of the sweep;
+     * - `firstInaccurateMargins`: the smallest margin with a relative error above [REPRODUCED].
+     */
+    private fun logitSize(record: ResultRecord): ResultRecord {
+        val offsets = plainFloats(record, "offsets")
+        val gaps = plainFloats(record, "gaps")
+        val measured: DoubleArray = if (record.values.containsKey("measuredBits")) {
+            floats(record, "measured").let { f -> DoubleArray(f.size) { f[it].toDouble() } }
+        } else {
+            (record.values.getValue("measured") as? DoubleArray)
+                ?: (record.values.getValue("measured") as List<*>).let { l -> DoubleArray(l.size) { (l[it] as? Number)?.toDouble() ?: (l[it] as String).toDouble() } }
+        }
+        val first = listOf(BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO)
+        // The reference of a gap, once: softmax does not see the offset.
+        val byGap = gaps.distinct().associateWith { g ->
+            val half = BigMath.exact(g).divide(BigDecimal(2))
+            val row = listOf(half, half.negate(), half.negate())
+            val value = when {
+                record.case.startsWith("log_softmax") -> SoftmaxOracle.logSoftmax(row)[0]
+                record.case.startsWith("cross_entropy_gradient") -> SoftmaxOracle.crossEntropyGradient(row, 0)[0]
+                else -> error("E13 has no reference for the case '${record.case}'")
+            }
+            SoftmaxOracle.margin(row, 0).toDouble() to value
+        }
+        val distinctOffsets = offsets.distinct()
+        fun firstMargin(offset: Float, condition: (Int, BigDecimal) -> Boolean): Double? =
+            offsets.indices.filter { offsets[it] == offset }.firstOrNull { condition(it, byGap.getValue(gaps[it]).second) }
+                ?.let { byGap.getValue(gaps[it]).first }
+        return record.copy(
+            values = record.values + mapOf(
+                "offsetValues" to distinctOffsets,
+                "collapseMargins" to distinctOffsets.map { c -> firstMargin(c) { i, expected -> measured[i] == 0.0 && expected.toFloat() != 0f } },
+                "firstInaccurateMargins" to distinctOffsets.map { c ->
+                    firstMargin(c) { i, expected ->
+                        expected.toFloat() != 0f && BigDecimal(measured[i]).subtract(expected).abs().divide(expected.abs(), division).toDouble() > REPRODUCED
+                    }
+                },
+                "largestMargin" to byGap.values.maxOf { it.first },
                 "notANumber" to measured.any { it.isNaN() },
             ),
         )

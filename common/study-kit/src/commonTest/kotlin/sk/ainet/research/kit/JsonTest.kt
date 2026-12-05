@@ -53,7 +53,7 @@ class JsonTest {
 
     @Test
     fun the_target_has_a_name() {
-        assertEquals(true, currentTarget in setOf("jvm", "js", "wasmJs", "macosArm64", "linuxX64"), currentTarget)
+        assertEquals(true, currentTarget in setOf("jvm", "js", "wasmJs", "macosArm64", "iosSimulatorArm64", "linuxX64"), currentTarget)
     }
 
     @Test

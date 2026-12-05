@@ -1,17 +1,18 @@
 \section{Beyond the paper: targets and the compiled path}
 \label{sec:beyond}
 
-\subsection{One source, four targets}
+\subsection{One source, five targets}
 
 The experiments are one Kotlin source, compiled for the JVM, for macOS as a native binary, for
-WebAssembly and for JavaScript. The JVM and WebAssembly agree in every bit of every measured
-value of E01, E02 and E03. The native binary differs from them in two values of the sweep, by
-one rounding step, and has the same cliffs. JavaScript is different throughout
+iOS (run in the simulator), for WebAssembly and for JavaScript. The JVM and WebAssembly agree in
+every bit of every measured value of E01, E02, E03 and E13. The two native binaries agree with
+each other in every bit; they differ from the JVM in two values of the sweep of E02, by one
+rounding step, and have the same cliffs. JavaScript is different throughout
 (Table~\ref{tab:e01targets} and Table~\ref{tab:e02}).
 
 \begin{table}[ht]
   \centering
-  \small
+  \footnotesize\setlength{\tabcolsep}{3pt}
   \generated{e01-targets-skainet-0.67.0}
   \caption{The first worked example, logits $(9, -9, -9)$ with target $0$, at the dominating
     logit, per target, with \skainet{} 0.67.0 in FP32.}
@@ -67,7 +68,68 @@ depending on whether it is run or compiled.
 
 Only the forward pass is measured: \skainet{} does not export a backward pass to StableHLO.
 
-\subsection{Compilers}
+\subsection{The cliff depends on the size of the logits (E13)}
 
-\emph{Not measured yet.} To come, each with its experiment: what a compiler that may reorder
-floating point does to the fixed form, and the fixed form through IREE.
+Softmax does not change when the same number is added to every logit, and
+\citet{barron2026softmaxfix} give the cliff as a property of the margin. E13 adds an offset $c$ to
+every logit of the sweep, $(c + g/2, c - g/2, c - g/2)$, which leaves the margin as it is and
+moves the largest logit to $c + g/2$.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \generated{e13-logit-size-skainet-0.67.0}
+  \caption{The smallest margin at which log-softmax at the largest logit is exactly zero, against
+    an offset added to every logit; \skainet{} 0.67.0, FP32. Targets with the same margins share a
+    column. \emph{IREE}: the compiled module.}
+  \label{tab:e13}
+\end{table}
+
+On the CPU backend the cliff falls from $15.3$ without an offset to $9.8$ with an offset of
+$1024$ (Table~\ref{tab:e13}). The compiled module is at $16.3$ for every offset. This is the
+explanation of Section~\ref{sec:beyond}, measured: the kernel adds the small logarithm to the
+largest logit and loses it at the rounding of that logit, and the export subtracts the largest
+logit first and does not.
+
+So the cliff of a ``standard'' implementation is not one number per float type. It depends on
+which of two orders of subtraction the implementation uses, and for one of them on the size of
+the logits. With that order, a classifier whose logits have drifted to a few hundred loses the gradient at a
+margin of $11$, not $16.6$.
+
+\subsection{A compiler undoes the fixed form (E14)}
+
+The native kernel of \skainet{} is compiled with \code{-ffast-math}. E14 takes the compiler alone:
+one C source with four forms of log-softmax of a row, compiled five times, run over the sweep of
+E02. No code of \skainet{} is involved.
+
+\begin{table}[ht]
+  \centering
+  \scriptsize\setlength{\tabcolsep}{3pt}
+  \generated{e14-compiler-skainet-0.67.0}
+  \caption{The smallest margin at which each form of log-softmax in C is exactly zero at the
+    largest logit, per set of compiler options; a dash: never in the sweep (margins up to $99.3$).
+    \emph{regrouping}: \code{-O3 -fassociative-math -fno-signed-zeros -fno-trapping-math};
+    \emph{fast-math}: \code{-O3 -ffast-math}.}
+  \label{tab:e14}
+\end{table}
+
+Without fast-math the forms behave as written at every optimisation level: the two standard forms
+have their cliffs at $15.3$ and $16.3$, and neither fixed form is ever zero
+(Table~\ref{tab:e14}). With fast-math, and already with the options that only allow regrouping:
+
+\begin{itemize}
+  \item the standard form of the paper, $(x - z_{\max}) - \log\sum$, moves from $16.3$ to $15.3$:
+    it has become the form that adds $z_{\max}$ first, with the same result in every bit;
+  \item the fixed form, written as the formula reads, $(x - z_{\max}) - \operatorname{log1p}(s)$,
+    is exactly zero from $15.3$, the margin of that standard form;
+  \item the fixed form that stores the largest entry by itself, as $-\operatorname{log1p}(s)$, is
+    not affected: its results under fast-math are those of the fixed form without it, in every bit.
+\end{itemize}
+
+The compiler is entitled to this. $(x - m) - l$ and $x - (m + l)$ are the same number in real
+arithmetic, and the second needs one subtraction per entry where the first needs two. The fix of
+the paper is a statement about the order of floating-point operations, and a build option that
+gives up that order gives up the fix, silently and with every test of ordinary values still
+passing.
+
+This table is for one compiler, Apple clang 21 on arm64.

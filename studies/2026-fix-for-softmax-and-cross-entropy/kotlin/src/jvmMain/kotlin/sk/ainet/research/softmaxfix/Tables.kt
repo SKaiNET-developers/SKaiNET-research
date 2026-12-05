@@ -18,7 +18,18 @@ import kotlin.io.path.name
 class Tables(private val study: Path, private val resultSet: String, private val paper: String = "reproduction") {
 
     /** The targets in the order of the tables; a target without results is left out. */
-    private val targetOrder = listOf("jvm", "macosArm64", "linuxX64", "wasmJs", "js")
+    private val targetOrder = listOf("jvm", "macosArm64", "iosSimulatorArm64", "linuxX64", "wasmJs", "js")
+
+    /** The name of a target in a table. */
+    private fun shown(target: String): String = when (target) {
+        "jvm" -> "JVM"
+        "macosArm64" -> "macOS"
+        "iosSimulatorArm64" -> "iOS sim."
+        "linuxX64" -> "Linux"
+        "wasmJs" -> "Wasm"
+        "js" -> "JS"
+        else -> target
+    }
 
     private fun records(experiment: String): Map<String, List<ResultRecord>> {
         val directory = study.resolve("results").resolve(experiment).resolve(resultSet)
@@ -43,6 +54,8 @@ class Tables(private val study: Path, private val resultSet: String, private val
         write("e02-cliffs", "results/E02/$resultSet/*/fp32/records.jsonl", cliffs())
         write("e03-edge-cases", "results/E03/$resultSet/*/fp32/records.jsonl", edgeCases())
         write("e04-compiled", "results/E04/$resultSet/${E04CompiledPath.TARGET}/*/records.jsonl", compiled())
+        write("e14-compiler", "results/E14/$resultSet/c-*/fp32/records.jsonl", compiler())
+        write("e13-logit-size", "results/E13/$resultSet/*/fp32/records.jsonl and results/E04 (compiled)", logitSize())
         return written
     }
 
@@ -82,7 +95,7 @@ class Tables(private val study: Path, private val resultSet: String, private val
             "cross_entropy_gradient" to "gradient of cross-entropy",
             "softmax_first_entry_gradient" to "gradient of softmax",
         )
-        val table = LatexTable(listOf("Quantity") + byTarget.keys + "Reference", alignment = "l" + "r".repeat(byTarget.size + 1))
+        val table = LatexTable(listOf("Quantity") + byTarget.keys.map(::shown) + "Reference", alignment = "l" + "r".repeat(byTarget.size + 1))
         for ((case, name) in cases) {
             val perTarget = byTarget.values.map { records -> Reference.floats(records.first { it.case == case }, "measured")[0] }
             val reference = numbers(byTarget.values.first().first { it.case == case }, "expected")[0]
@@ -108,7 +121,71 @@ class Tables(private val study: Path, private val resultSet: String, private val
             for ((target, records) in byTarget) {
                 val record = records.first { it.case == case }
                 fun margin(field: String): Any? = (record.values[field + suffix] as? Number)?.toDouble()
-                table.row(if (firstRow) name else "", target, margin("collapseMargin"), margin("firstInaccurateMargin"), margin("underflowMargin"))
+                table.row(if (firstRow) name else "", shown(target), margin("collapseMargin"), margin("firstInaccurateMargin"), margin("underflowMargin"))
+                firstRow = false
+            }
+        }
+        return table
+    }
+
+    /**
+     * The margin from which log-softmax is exactly zero, per offset on the logits: the CPU backend
+     * on each target, and the compiled module.
+     */
+    private fun logitSize(): LatexTable? {
+        val byTarget = records(E13LogitSize.id).mapValues { (_, records) -> records.first { it.case == "log_softmax_largest_entry" } }.toMutableMap()
+        val compiledFile = study.resolve("results").resolve(E04CompiledPath.ID).resolve(resultSet).resolve(E04CompiledPath.TARGET).resolve("fp32").resolve("records.jsonl")
+        val compiled = if (Files.exists(compiledFile)) {
+            Files.readAllLines(compiledFile).filter { it.isNotBlank() }.map(JsonReader::record).firstOrNull { it.case == "log_softmax_largest_entry_by_logit_size" }
+        } else null
+        if (byTarget.isEmpty()) return null
+        // Targets with the same margins share a column.
+        fun margins(record: ResultRecord): List<Double?> = (record.values.getValue("collapseMargins") as List<*>).map { (it as? Number)?.toDouble() }
+        val columns = byTarget.entries.groupBy({ margins(it.value) }, { it.key }).map { (values, targets) -> targets.joinToString(", ", transform = ::shown) to values }.toMutableList()
+        if (compiled != null) columns += "IREE" to margins(compiled)
+        val offsets = (byTarget.values.first().values.getValue("offsetValues") as List<*>).map { (it as Number).toDouble() }
+        val largest = (byTarget.values.first().values.getValue("largestMargin") as Number).toDouble()
+        val table = LatexTable(listOf("Offset") + columns.map { it.first }, alignment = "r" + "r".repeat(columns.size))
+        for ((i, offset) in offsets.withIndex()) {
+            val cells = columns.map { (_, values) -> values[i] ?: LatexTable.Tex("$> " + LatexTable.number(largest).trim('$') + "$") }
+            table.row(offset, *cells.toTypedArray())
+        }
+        return table
+    }
+
+    /**
+     * The margin from which each form in C is exactly zero, per set of compiler options. One block
+     * of rows per compiler that has results; a form that is never zero in the sweep has a dash.
+     */
+    private fun compiler(): LatexTable? {
+        val directory = study.resolve("results").resolve(E14Compiler.ID).resolve(resultSet)
+        if (!directory.isDirectory()) return null
+        val byCompiler = directory.listDirectoryEntries().filter { it.isDirectory() }.sortedBy { it.name }.associate { target ->
+            val file = target.resolve("fp32").resolve("records.jsonl")
+            target.name to if (Files.exists(file)) Files.readAllLines(file).filter { it.isNotBlank() }.map(JsonReader::record) else emptyList()
+        }.filterValues { it.isNotEmpty() }
+        if (byCompiler.isEmpty()) return null
+        val options = byCompiler.values.first().map { it.values.getValue("options") as String }.distinct()
+        val forms = linkedMapOf(
+            "standard_add_first" to "standard, adds the maximum first",
+            "standard_shift_first" to "standard, subtracts the maximum first",
+            "fixed" to "fixed",
+            "fixed_largest_stored" to "fixed, largest entry stored",
+        )
+        fun short(option: String) = when {
+            "-ffast-math" in option -> "fast-math"
+            "-fassociative-math" in option -> "regrouping"
+            else -> option
+        }
+        val table = LatexTable(listOf("Compiler", "Form") + options.map(::short), alignment = "ll" + "r".repeat(options.size))
+        for ((target, records) in byCompiler) {
+            var firstRow = true
+            for ((form, name) in forms) {
+                val cells = options.map { option ->
+                    val record = records.first { it.values["form"] == form && it.values["options"] == option }
+                    (record.values["collapseMargin"] as? Number)?.toDouble()
+                }
+                table.row(if (firstRow) target.removePrefix("c-") else "", name, *cells.toTypedArray())
                 firstRow = false
             }
         }
@@ -143,7 +220,7 @@ class Tables(private val study: Path, private val resultSet: String, private val
             "classes_on_dimension_0" to "$(9, -9, -9)$ along dimension 0",
         )
         val quantities = linkedMapOf("log_softmax_" to "log-softmax", "cross_entropy_loss_" to "loss", "cross_entropy_gradient_" to "gradient")
-        val table = LatexTable(listOf("Logits", "Quantity") + byTarget.keys, alignment = "ll" + "l".repeat(byTarget.size))
+        val table = LatexTable(listOf("Logits", "Quantity") + byTarget.keys.map(::shown), alignment = "ll" + "l".repeat(byTarget.size))
         for ((key, input) in inputs) {
             var firstRow = true
             for ((prefix, quantity) in quantities) {

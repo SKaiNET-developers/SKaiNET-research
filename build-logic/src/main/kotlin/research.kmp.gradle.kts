@@ -3,7 +3,7 @@
 //
 // The targets are the ones the SKaiNET CPU backend is published for and that run on a
 // developer machine or a CI runner without a device: JVM, JavaScript and WebAssembly on Node,
-// and native on macOS arm64 and Linux x64.
+// native on macOS arm64 and Linux x64, and iOS in the simulator (on a Mac with Xcode).
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -21,6 +21,7 @@ kotlin {
         nodejs()
     }
     macosArm64()
+    iosSimulatorArm64()
     linuxX64()
 
     sourceSets {

@@ -42,7 +42,8 @@ jobs:
           path: '**/build/reports/tests/**'
 
   compiled-path:
-    # The experiments that go through StableHLO and IREE, in the IREE image of tools/iree.
+    # The experiments that need a tool outside the build: StableHLO and IREE in the image of
+    # tools/iree, and a C compiler.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -64,13 +65,18 @@ jobs:
       - name: Run E04 of the softmax study
         run: ./gradlew --no-daemon --stacktrace :studies:2026-fix-for-softmax-and-cross-entropy:run --args="E04"
 
+      # E14 needs a C compiler and nothing else. Its result depends on the compiler, so it is
+      # uploaded and not compared with the committed one.
+      - name: Run E14 of the softmax study
+        run: ./gradlew --no-daemon --stacktrace :studies:2026-fix-for-softmax-and-cross-entropy:run --args="E14"
+
       # The committed results were measured on another machine. The values may differ in a last
       # digit; the margins at which a quantity is lost may not.
       - name: Compare the margins with the committed results
         run: |
           status=0
           for file in studies/2026-fix-for-softmax-and-cross-entropy/results/E04/*/iree-llvm-cpu/*/records.jsonl; do
-            fields='[.collapseMargin, .firstInaccurateMargin, .underflowMargin]'
+            fields='[.collapseMargin, .firstInaccurateMargin, .underflowMargin, .collapseMargins]'
             new="$(jq -c "$fields" "$file")"
             old="$(git show "HEAD:$file" | jq -c "$fields")"
             echo "$file: committed $old, this run $new"
@@ -83,7 +89,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: compiled-path-results
-          path: studies/*/results/E04/**
+          path: |
+            studies/*/results/E04/**
+            studies/*/results/E14/**
 
   papers:
     # Every report builds from a clean checkout, with the tables that are committed.

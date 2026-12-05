@@ -49,7 +49,7 @@ class E04CompiledPath(private val workDirectory: Path) : Experiment {
         val rows = E02MarginSweep.gaps.size
         val classes = E02MarginSweep.CLASSES
         val logits = E02MarginSweep.logits()
-        return floatTypes.map { type ->
+        return floatTypes.map<FloatType<*>, ResultRecord> { type ->
             val function = "e04_log_softmax_${type.name}"
             val module = iree.compile(function, export(type.dtype, function, rows, classes, logits))
             val output = iree.run(module, function, "${rows}x${classes}x${type.element}=" + logits.joinToString(",") { plain(it) })
@@ -65,7 +65,33 @@ class E04CompiledPath(private val workDirectory: Path) : Experiment {
                     "ireeVersion" to iree.version,
                 ),
             )
-        }
+        } + logitSize(iree)
+    }
+
+    /**
+     * The rows of [E13LogitSize] through the compiled module, in FP32: the same margins with an
+     * offset added to every logit.
+     */
+    private fun logitSize(iree: Iree): ResultRecord {
+        val rows = E13LogitSize.rows
+        val classes = E13LogitSize.CLASSES
+        val logits = E13LogitSize.logits()
+        val function = "e04_log_softmax_logit_size_fp32"
+        val module = iree.compile(function, export(FP32::class, function, rows, classes, logits))
+        val output = iree.run(module, function, "${rows}x${classes}xf32=" + logits.joinToString(",") { plain(it) })
+        check(output.size == rows * classes) { "$function returned ${output.size} values, expected ${rows * classes}" }
+        return ResultRecord(
+            experiment = id,
+            case = "log_softmax_largest_entry_by_logit_size",
+            target = TARGET,
+            floatType = "fp32",
+            values = mapOf(
+                "offsets" to E13LogitSize.rowOffsets,
+                "gaps" to E13LogitSize.rowGaps,
+                "measured" to DoubleArray(rows) { output[it * classes] },
+                "ireeVersion" to iree.version,
+            ),
+        )
     }
 
     /** A multiple of 0.25 without an exponent: `0.5`, `-49.75`. */

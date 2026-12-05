@@ -1,0 +1,32 @@
+= E13: the cliff against the size of the logits
+
+Source: `kotlin/src/commonMain/kotlin/sk/ainet/research/softmaxfix/E13LogitSize.kt`; the rows
+through IREE are computed by `E04CompiledPath` and stored with E04.
+
+== What
+
+Softmax does not change when the same number is added to every logit. The rows are those of the
+margin sweep with an offset `c`: `(c + g/2, c - g/2, c - g/2)`, target 0, for
+`c` = 0, 1, 2, 4, ..., 1024 and `g` = 1, 1.5, ..., 40. The margin is `g - ln 2` for every offset;
+the largest logit is `c + g/2`. Every logit is exact in float32.
+
+[cols="2,4",options="header"]
+|===
+| Case | Per row
+| `log_softmax_largest_entry` | `logSoftmax(z)[0]`
+| `cross_entropy_gradient_at_target` | the gradient of the cross-entropy at the target
+|===
+
+== What the runner adds
+
+Per offset: `collapseMargins`, the smallest margin with a measured value of exactly zero and a
+reference that is not, and `firstInaccurateMargins`, the smallest margin with a relative error
+above `1e-4`.
+
+== Why
+
+E02 found the cliff of log-softmax of SKaiNET 0.67.0 one unit below that of the paper, and E04
+found the compiled module of the same release at the value of the paper. The explanation was read
+from the code: the kernel adds the small logarithm to the largest logit before it subtracts. If
+that is right, the cliff of the kernel moves with the offset and the cliff of the compiled module
+does not. This experiment measures it.

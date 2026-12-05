@@ -1,8 +1,7 @@
 \section{Limitations}
 
 This draft measures one release of \skainet, which predates the fix. No training experiment of
-the paper has been repeated yet. The sweep has three classes, a step of $0.5$ in the margin, and
-logits centred on zero; the dependence of the cliff on the size of the logits is stated from the
-form of the computation and one configuration, not from a sweep over sizes. \skainet{} has no
+the paper has been repeated yet. The sweeps have three classes and a step of $0.5$ in the margin. The compiler experiment has one
+compiler on one processor in this draft. iOS is measured in the simulator, not on a device. \skainet{} has no
 float64 computation, so the fp64 results of the paper cannot be repeated in it as it is. The
 Linux x64 native target was compiled and tested in CI, but its results are not in this draft.
