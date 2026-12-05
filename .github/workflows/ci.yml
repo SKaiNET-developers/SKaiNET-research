@@ -41,6 +41,56 @@ jobs:
           name: test-reports
           path: '**/build/reports/tests/**'
 
+  compiled-path:
+    # The experiments that go through StableHLO and IREE. IREE is installed from its Python
+    # packages, in the version the studies name; the experiments themselves are Kotlin.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IREE_VERSION: "3.11.0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: 21
+
+      - name: Install IREE
+        run: |
+          python3 -m venv "$RUNNER_TEMP/iree"
+          "$RUNNER_TEMP/iree/bin/pip" install --quiet "iree-base-compiler==$IREE_VERSION" "iree-base-runtime==$IREE_VERSION"
+          echo "$RUNNER_TEMP/iree/bin" >> "$GITHUB_PATH"
+
+      - name: IREE version
+        run: iree-compile --version
+
+      - name: Run E04 of the softmax study
+        run: ./gradlew --no-daemon --stacktrace :studies:2026-barron-softmax-fix:run --args="E04"
+
+      # The committed results were measured on another machine. The values may differ in a last
+      # digit; the margins at which a quantity is lost may not.
+      - name: Compare the margins with the committed results
+        run: |
+          status=0
+          for file in studies/2026-barron-softmax-fix/results/E04/*/iree-llvm-cpu/*/records.jsonl; do
+            fields='[.collapseMargin, .firstInaccurateMargin, .underflowMargin]'
+            new="$(jq -c "$fields" "$file")"
+            old="$(git show "HEAD:$file" | jq -c "$fields")"
+            echo "$file: committed $old, this run $new"
+            [ "$new" = "$old" ] || status=1
+          done
+          exit $status
+
+      - name: Upload the results of this run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compiled-path-results
+          path: studies/*/results/E04/**
+
   papers:
     # Every report builds from a clean checkout, with the tables that are committed.
     runs-on: ubuntu-latest

@@ -12,7 +12,7 @@ import kotlin.io.path.name
  * The working directory is the directory of the study.
  *
  * - `E01 E02 …`: runs those experiments on the JVM. Without an argument: every experiment that
- *   needs no tool outside the build (E04 needs Docker and IREE, and runs only when it is named).
+ *   needs no tool outside the build (E04 needs IREE, and runs only when it is named).
  * - `collect <directory>`: reads the records that the tests of the other targets printed
  *   (`<directory>/<test task>.jsonl`), adds the reference, and writes them to `results/`.
  *
@@ -25,8 +25,7 @@ fun main(args: Array<String>) {
     }
     val skainet = System.getProperty("skainet.version") ?: error("The system property skainet.version is not set")
     val resultSet = "skainet-$skainet"
-    // Experiments that need a tool outside the build (Docker and the IREE image). They run only
-    // when they are named.
+    // Experiments that need a tool outside the build (IREE). They run only when they are named.
     val withTools = listOf(E04CompiledPath(study.resolve("kotlin/build/iree")))
     val named = args.filter { id -> withTools.any { it.id == id } }
     val versions = buildMap {

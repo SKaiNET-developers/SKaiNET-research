@@ -7,29 +7,62 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * Compiles a StableHLO module with IREE and runs it, through the wrapper `bin/iree-run` of
- * SKaiNET-IREE-tools, which runs the pinned IREE in a container.
+ * Compiles a StableHLO module with IREE and runs it.
  *
- * The wrapper is found in the directory named by the environment variable `SKAINET_IREE_TOOLS`,
- * or in `SKaiNET-IREE-tools` beside the repository. An experiment that uses IREE is not part of
- * the experiments that run by default: it needs Docker and the image.
+ * IREE is reached in one of two ways, see [locate]:
+ * - the programs `iree-compile` and `iree-run-module` themselves, as the Python packages
+ *   `iree-base-compiler` and `iree-base-runtime` install them;
+ * - the wrapper `bin/iree-run` of SKaiNET-IREE-tools, which runs the same pinned packages in a
+ *   container.
  *
- * @param workDirectory where the module, the compiled module and the output are written; the
- *   wrapper mounts it into the container
+ * An experiment that uses IREE is not part of the experiments that run by default.
+ *
+ * @param workDirectory where the module, the compiled module and the output are written; with
+ *   the wrapper it is mounted into the container
  */
-public class Iree(private val workDirectory: Path, private val tools: Path = locateTools()) {
+public class Iree(private val workDirectory: Path, private val launcher: Launcher = locate()) {
+
+    /** How the two programs of IREE are started. */
+    public sealed interface Launcher {
+        /** The command line that runs `iree-compile` with [arguments]. */
+        public fun compile(arguments: List<String>): List<String>
+
+        /** The command line that runs `iree-run-module` with [arguments]. */
+        public fun runModule(arguments: List<String>): List<String>
+    }
+
+    /** The programs in [directory], or on the `PATH` when it is null. */
+    public class Programs(private val directory: Path? = null) : Launcher {
+        private fun program(name: String): String = directory?.resolve(name)?.toString() ?: name
+        override fun compile(arguments: List<String>): List<String> = listOf(program("iree-compile")) + arguments
+        override fun runModule(arguments: List<String>): List<String> = listOf(program("iree-run-module")) + arguments
+    }
+
+    /** The wrapper `bin/iree-run` of SKaiNET-IREE-tools, at [script]. */
+    public class Wrapper(public val script: Path) : Launcher {
+        init {
+            require(Files.isExecutable(script)) { "The IREE wrapper is not executable: $script" }
+        }
+        override fun compile(arguments: List<String>): List<String> = listOf(script.toString(), "compiler", "compile", "--") + arguments
+        override fun runModule(arguments: List<String>): List<String> = listOf(script.toString(), "compiler", "run-module") + arguments
+    }
 
     init {
         Files.createDirectories(workDirectory)
-        require(Files.isExecutable(tools)) { "The IREE wrapper is not executable: $tools" }
     }
 
-    /** The version of IREE the wrapper pins, from `versions.env` of the tools, or null when it is not stated there. */
+    /**
+     * The version of IREE: from `versions.env` beside the wrapper, or from `iree-compile --version`.
+     * Null when neither states one.
+     */
     public val version: String? by lazy {
-        val file = tools.parent.parent.resolve("versions.env")
-        if (!Files.exists(file)) null
-        else Files.readAllLines(file).firstNotNullOfOrNull { line ->
-            Regex("""^\s*(?:export\s+)?IREE_VERSION\s*=\s*"?([^"\s#]+)"?""").find(line)?.groupValues?.get(1)
+        val stated = (launcher as? Wrapper)?.script?.parent?.parent?.resolve("versions.env")?.takeIf { Files.exists(it) }?.let { file ->
+            Files.readAllLines(file).firstNotNullOfOrNull { line ->
+                Regex("""^\s*(?:export\s+)?IREE_VERSION\s*=\s*"?([^"\s#]+)"?""").find(line)?.groupValues?.get(1)
+            }
+        }
+        stated ?: run(launcher.compile(listOf("--version"))).let { result ->
+            Regex("""\b(\d+\.\d+\.\d+[0-9A-Za-z.]*)""").find(result.output + result.error)?.groupValues?.get(1)
         }
     }
 
@@ -40,8 +73,7 @@ public class Iree(private val workDirectory: Path, private val tools: Path = loc
     public fun compile(name: String, mlir: String, backend: String = "llvm-cpu"): String {
         Files.writeString(workDirectory.resolve("$name.mlir"), mlir)
         val result = run(
-            "compiler", "compile", "--", "--iree-input-type=stablehlo", "--iree-hal-target-backends=$backend",
-            "$name.mlir", "-o", "$name.vmfb",
+            launcher.compile(listOf("--iree-input-type=stablehlo", "--iree-hal-target-backends=$backend", "$name.mlir", "-o", "$name.vmfb")),
         )
         check(result.exit == 0) { "IREE could not compile $name:\n${result.error.takeLast(3000)}" }
         return "$name.vmfb"
@@ -55,28 +87,28 @@ public class Iree(private val workDirectory: Path, private val tools: Path = loc
     public fun run(module: String, function: String, input: String, device: String = "local-task"): DoubleArray {
         val output = module.removeSuffix(".vmfb") + ".out.npy"
         Files.deleteIfExists(workDirectory.resolve(output))
-        val arguments = listOf("compiler", "run-module", "--module=$module", "--function=$function", "--device=$device", "--input=$input")
-        val binary = run(*(arguments + "--output=@$output").toTypedArray())
+        val arguments = listOf("--module=$module", "--function=$function", "--device=$device", "--input=$input")
+        val binary = run(launcher.runModule(arguments + "--output=@$output"))
         if (binary.exit == 0) return readNpy(workDirectory.resolve(output))
         // run-module cannot write bf16 as .npy. Its text has six digits, more than bf16 holds.
         check("unsupported data encoding" in binary.error) { "IREE could not run $function:\n${binary.error.takeLast(3000)}" }
-        val text = run(*arguments.toTypedArray())
+        val text = run(launcher.runModule(arguments))
         check(text.exit == 0) { "IREE could not run $function:\n${text.error.takeLast(3000)}" }
         return parseText(text.output)
     }
 
     private class Result(val exit: Int, val output: String, val error: String)
 
-    private fun run(vararg arguments: String): Result {
+    private fun run(command: List<String>): Result {
         val out = Files.createTempFile("iree", ".out")
         val err = Files.createTempFile("iree", ".err")
         try {
-            val process = ProcessBuilder(listOf(tools.toString()) + arguments)
+            val process = ProcessBuilder(command)
                 .directory(workDirectory.toFile())
                 .redirectOutput(out.toFile())
                 .redirectError(err.toFile())
                 .start()
-            check(process.waitFor(20, TimeUnit.MINUTES)) { "IREE did not finish in 20 minutes: ${arguments.take(3)}" }
+            check(process.waitFor(20, TimeUnit.MINUTES)) { "IREE did not finish in 20 minutes: ${command.take(4)}" }
             return Result(process.exitValue(), Files.readString(out), Files.readString(err))
         } finally {
             Files.deleteIfExists(out)
@@ -86,17 +118,27 @@ public class Iree(private val workDirectory: Path, private val tools: Path = loc
 
     public companion object {
 
-        /** `bin/iree-run` of SKaiNET-IREE-tools, from `SKAINET_IREE_TOOLS` or beside the repository. */
-        public fun locateTools(): Path {
-            val named = System.getenv("SKAINET_IREE_TOOLS")?.let { Path.of(it, "bin", "iree-run") }
-            if (named != null) return named
+        /**
+         * Where IREE is, in this order:
+         * 1. the wrapper in the directory named by the environment variable `SKAINET_IREE_TOOLS`;
+         * 2. `iree-compile` and `iree-run-module` on the `PATH`;
+         * 3. the wrapper of a directory `SKaiNET-IREE-tools` beside the repository or above it.
+         */
+        public fun locate(): Launcher {
+            System.getenv("SKAINET_IREE_TOOLS")?.let { return Wrapper(Path.of(it, "bin", "iree-run")) }
+            val onPath = System.getenv("PATH").orEmpty().split(java.io.File.pathSeparator).filter { it.isNotEmpty() }
+                .any { Files.isExecutable(Path.of(it, "iree-compile")) && Files.isExecutable(Path.of(it, "iree-run-module")) }
+            if (onPath) return Programs()
             var directory: Path? = Path.of("").toAbsolutePath()
             while (directory != null) {
                 val candidate = directory.resolve("SKaiNET-IREE-tools").resolve("bin").resolve("iree-run")
-                if (Files.exists(candidate)) return candidate
+                if (Files.isExecutable(candidate)) return Wrapper(candidate)
                 directory = directory.parent
             }
-            error("SKaiNET-IREE-tools was not found: set SKAINET_IREE_TOOLS to its directory, or clone it beside this repository")
+            error(
+                "IREE was not found. Install the Python packages iree-base-compiler and iree-base-runtime so that " +
+                    "iree-compile and iree-run-module are on the PATH, or set SKAINET_IREE_TOOLS to a checkout of SKaiNET-IREE-tools."
+            )
         }
 
         /** The values of a `.npy` file of floats (f2, f4, f8) or integers, in the order of the file. */

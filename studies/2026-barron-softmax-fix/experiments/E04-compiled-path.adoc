@@ -27,9 +27,17 @@ for bf16.
 
 == Run
 
-`./gradlew :studies:2026-barron-softmax-fix:run --args="E04"`. It needs Docker and
-SKaiNET-IREE-tools beside this repository, or its directory in `SKAINET_IREE_TOOLS`. It is not
-part of the experiments that run without an argument, and not part of CI.
+`./gradlew :studies:2026-barron-softmax-fix:run --args="E04"`. It needs IREE 3.11.0, in one of
+two ways:
+
+* the programs `iree-compile` and `iree-run-module` on the `PATH`, as
+  `pip install iree-base-compiler==3.11.0 iree-base-runtime==3.11.0` installs them (CI does this);
+* a checkout of SKaiNET-IREE-tools beside this repository, or its directory in
+  `SKAINET_IREE_TOOLS`; its wrapper runs the same packages in a container.
+
+It is not part of the experiments that run without an argument. CI runs it in a job of its own
+on Linux x64 and compares the three margins of every float type with the committed results,
+which were measured in a Linux container on arm64.
 
 IREE cannot write bf16 as a binary file; the bf16 values are read from its text output, which has
 six digits, more than bf16 holds.

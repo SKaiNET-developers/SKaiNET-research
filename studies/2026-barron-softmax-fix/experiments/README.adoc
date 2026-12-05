@@ -9,7 +9,7 @@ An id never changes. An experiment that is planned has its id reserved here.
 | link:E01-worked-examples.adoc[E01] | The two worked examples, FP32, on every target | Sec. 2-3, printed values | Runs
 | link:E02-margin-sweep.adoc[E02] | A sweep of the margin: where log-softmax and the gradients at the target are lost, FP32, on every target | Sec. 2, cliffs; H4 | Runs. Other float types and the native kernel: planned
 | link:E03-edge-cases.adoc[E03] | Edge cases: equal largest logits, logits of minus infinity, a class dimension that is not the last | Sec. 2, erratum | Runs
-| link:E04-compiled-path.adoc[E04] | The margin sweep of log-softmax through StableHLO and IREE, in fp32, fp16 and bf16 | Sec. 2, cliffs per float type; H5 | Runs when named (needs Docker and IREE). Forward only
+| link:E04-compiled-path.adoc[E04] | The margin sweep of log-softmax through StableHLO and IREE, in fp32, fp16 and bf16 | Sec. 2, cliffs per float type; H5 | Runs when named (needs IREE); in CI. Forward only
 | E05 | The loss variants of the comparison, each against the reference | Sec. 6, methods | Planned
 | E06 | Grokking on `a + b mod 31`, FP32: test accuracy and final margin per variant and epsilon | Table 1 (fp32), Fig. 5 | Planned
 | E07 | Loss and margin over training: the slingshot | Fig. 2 | Planned

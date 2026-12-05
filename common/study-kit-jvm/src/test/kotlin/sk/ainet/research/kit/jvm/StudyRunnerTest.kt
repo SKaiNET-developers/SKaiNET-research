@@ -102,4 +102,28 @@ class StudyRunnerTest {
         Files.write(file, bytes.toByteArray())
         assertEquals(listOf(1.0, -18.0, 0.5), Iree.readNpy(file).toList())
     }
+
+    @Test
+    fun the_programs_of_iree_are_started_directly_and_the_text_is_the_fallback() {
+        // Stand-ins for the two programs: the compiler copies its input, the runner refuses to write
+        // a binary file (as IREE does for bf16) and prints its result as text.
+        val bin = Files.createTempDirectory("iree-bin")
+        fun program(name: String, body: String) {
+            val file = bin.resolve(name)
+            Files.writeString(file, "#!/bin/sh\n$body\n")
+            file.toFile().setExecutable(true)
+        }
+        program("iree-compile", """if [ "${'$'}1" = "--version" ]; then echo "IREE compiler version 9.8.7 @ abc"; exit 0; fi
+for a in "${'$'}@"; do last="${'$'}a"; done; cp "${'$'}3" "${'$'}last"""")
+        program("iree-run-module", """for a in "${'$'}@"; do case "${'$'}a" in --output=*) echo "unsupported data encoding" >&2; exit 1;; esac; done
+echo "EXEC @f"; echo "2xbf16=[0 -18]"""")
+
+        val work = Files.createTempDirectory("iree-work")
+        val iree = Iree(work, Iree.Programs(bin))
+        assertEquals("9.8.7", iree.version)
+        val module = iree.compile("f", "module {}")
+        assertEquals("f.vmfb", module)
+        assertEquals("module {}", Files.readString(work.resolve("f.vmfb")))
+        assertEquals(listOf(0.0, -18.0), iree.run(module, "f", "2xbf16=1,2").toList())
+    }
 }

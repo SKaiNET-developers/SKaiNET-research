@@ -46,7 +46,7 @@ The training experiments are not started.
 ./gradlew :studies:2026-barron-softmax-fix:run                    # every experiment on the JVM
 ./gradlew :studies:2026-barron-softmax-fix:run --args="E01"       # one experiment
 ./gradlew :studies:2026-barron-softmax-fix:collect                # the other targets of this machine
-./gradlew :studies:2026-barron-softmax-fix:run --args="E04"       # through IREE; needs Docker and SKaiNET-IREE-tools
+./gradlew :studies:2026-barron-softmax-fix:run --args="E04"       # through IREE; see experiments/E04-compiled-path.adoc
 ./gradlew :studies:2026-barron-softmax-fix:run -PskainetVersion=<version>   # another SKaiNET release
 make -C studies/2026-barron-softmax-fix/papers/reproduction        # the report
 ----

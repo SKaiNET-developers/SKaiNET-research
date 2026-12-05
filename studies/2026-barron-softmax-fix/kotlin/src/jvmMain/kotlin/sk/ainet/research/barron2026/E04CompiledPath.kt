@@ -26,8 +26,8 @@ import kotlin.reflect.KClass
  * every operation, as the reference implementation of the paper does. The CPU backend of SKaiNET
  * computes a narrow float in FP32 and rounds once, so it cannot show the cliff of a narrow type.
  *
- * It needs Docker and the IREE image of SKaiNET-IREE-tools, and therefore runs only when it is
- * named: `run --args="E04"`.
+ * It needs IREE (`iree-compile` and `iree-run-module` on the `PATH`, or SKaiNET-IREE-tools), and
+ * therefore runs only when it is named: `run --args="E04"`.
  *
  * Only the forward pass: SKaiNET does not export a backward pass to StableHLO.
  */

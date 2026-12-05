@@ -12,5 +12,6 @@ paper:
 skainet:
   before: "0.67.0"        # has both defects
   after: null             # the first release with SKaiNET #1648 and #1651; not released yet
+iree: "3.11.0"            # for the experiments on the compiled path; CI installs the same version
 targets: [jvm, js, wasmJs, macosArm64, linuxX64]
 status: measuring         # bootstrap | measuring | writing | submitted
