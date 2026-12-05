@@ -1,0 +1,24 @@
+= E03: edge cases
+
+Source: `kotlin/src/commonMain/kotlin/sk/ainet/research/softmaxfix/E03EdgeCases.kt`.
+
+== What
+
+Log-softmax, the cross-entropy with a class index, and its gradient, for:
+
+[cols="3,1,4",options="header"]
+|===
+| Logits | Target | Why
+| `(5, 5, -20)` | 0 | two equal largest logits: the fixed form takes the largest out of the sum, and there are two
+| `(12, 12, -12)` | 1 | the same, with a margin of 24 to the third class
+| `(0, -inf, -inf)` | 0 | the input of the erratum of version 3 of the paper
+| `(3, 1, -inf)` | 0 | one class at minus infinity, the target dominates
+| `(3, 1, -inf)` | 1 | one class at minus infinity, the target is the smaller logit
+| `(9, -9, -9)` along dimension 0 | 0 | the worked example on another path through a kernel (log-softmax only)
+|===
+
+== Reference
+
+A class at `-inf` has the probability 0. Its reference is `-inf` for log-softmax and 0 for a
+gradient; the other classes are computed as if it were not there. The runner adds `expected`,
+`maxRelativeError`, `notANumber` and `defect`.

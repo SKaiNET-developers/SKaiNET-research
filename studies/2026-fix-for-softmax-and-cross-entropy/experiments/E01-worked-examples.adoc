@@ -1,0 +1,42 @@
+= E01: the worked examples
+
+Source: `kotlin/src/commonMain/kotlin/sk/ainet/research/softmaxfix/E01WorkedExamples.kt`.
+
+== What
+
+The numbers the paper prints beside its code listings, computed by SKaiNET in FP32.
+
+Softmax collapse (Section 2): logits `(9, -9, -9)`, target 0. The margin is `18 - ln 2 = 17.3`,
+above the FP32 cliff of 16.6.
+
+[cols="2,3",options="header"]
+|===
+| Case | Quantity
+| `log_softmax` | `logSoftmax(z)`
+| `softmax` | `softmax(z)`
+| `softmax_first_entry_gradient` | the gradient of `softmax(z)[0]`
+| `cross_entropy_loss` | `CrossEntropyLoss` with the class index 0
+| `cross_entropy_gradient` | its gradient
+| `log_softmax_sum_gradient` | the gradient of the sum of `logSoftmax(z)`; not in the paper, a check that the tape runs
+|===
+
+Softmax cancellation (Section 3): teacher `(2, 1, 0)`; `CrossEntropyLoss` with
+`softmax(teacher)` as target.
+
+[cols="2,3",options="header"]
+|===
+| Case | Student
+| `soft_target_cross_entropy_gradient_near` | `(2 - 1e-7, 1 + 1e-7, 0)` in float32
+| `soft_target_cross_entropy_gradient_equal` | `(2, 1, 0)`
+|===
+
+== Reference
+
+`common/oracle` (`SoftmaxOracle`), decimal arithmetic with 50 digits, from the float32 inputs.
+The JVM runner adds `expected`, `maxRelativeError` and `defect` to every record.
+
+== Result files
+
+`results/E01/skainet-<version>/<target>/fp32/records.jsonl`. The JVM file is written by the Gradle
+task `run`. The records of the other targets are printed by the test of the unit-level
+experiments and written by the task `collect`.

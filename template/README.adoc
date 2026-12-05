@@ -1,6 +1,6 @@
 = TITLE OF THE PAPER, with SKaiNET
 
-// Copy this directory to studies/<year>-<first author>-<slug>/ and replace every word in capitals.
+// Copy this directory to studies/<year>-<title of the paper>/ and replace every word in capitals.
 
 A reproduction and engineering study of
 

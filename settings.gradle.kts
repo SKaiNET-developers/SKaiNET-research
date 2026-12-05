@@ -23,11 +23,11 @@ include(":common:study-kit")
 include(":common:study-kit-jvm")
 include(":common:oracle")
 
-// A study is the directory studies/<year>-<first author>-<slug>; its Gradle module is in kotlin/.
+// A study is the directory studies/<year>-<title of the paper>; its Gradle module is in kotlin/.
 fun study(directory: String) {
     val path = ":studies:$directory"
     include(path)
     project(path).projectDir = file("studies/$directory/kotlin")
 }
 
-study("2026-barron-softmax-fix")
+study("2026-fix-for-softmax-and-cross-entropy")
