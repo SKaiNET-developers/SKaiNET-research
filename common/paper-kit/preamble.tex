@@ -1,0 +1,25 @@
+% Shared by every report of SKaiNET-research: \input{../../../common/paper-kit/preamble}
+% Packages of a small TeX Live installation only.
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=2.6cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[round,sort]{natbib}
+\usepackage[colorlinks=true,allcolors=blue!50!black]{hyperref}
+
+% A table that the runner generated from results/: \generated{name} reads generated/name.tex.
+\newcommand{\generated}[1]{\input{generated/#1}}
+
+% Names that stay in one spelling.
+\newcommand{\skainet}{SKaiNET}
+\newcommand{\code}[1]{\texttt{#1}}
+
+% Verdicts of a reproduction.
+\newcommand{\reproduced}{\textbf{reproduced}}
+\newcommand{\partly}{\textbf{partly reproduced}}
+\newcommand{\notreproduced}{\textbf{not reproduced}}
+\newcommand{\notmeasured}{\emph{not measured yet}}

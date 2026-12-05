@@ -1,0 +1,20 @@
+.gradle/
+build/
+.kotlin/
+kotlin-js-store/
+local.properties
+.idea/
+*.iml
+.DS_Store
+# LaTeX
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+studies/*/paper/main.pdf
+template/paper/main.pdf
