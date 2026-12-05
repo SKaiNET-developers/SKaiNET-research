@@ -1,0 +1,49 @@
+= A Fix for Softmax and Cross-Entropy, with SKaiNET
+
+A reproduction and engineering study of
+
+____
+Barron, J. T., Gnanapragasam, D., Tschannen, M. (2026). _A Fix for Softmax and Cross-Entropy_.
+https://arxiv.org/abs/2610.31642[arXiv:2610.31642] (v3). Licence: CC BY 4.0.
+____
+
+== The paper in four sentences
+
+The usual way of computing softmax, log-softmax and cross-entropy has two numerical defects in
+the gradient. _Softmax collapse_: when one logit is far above the others, the gradient at the
+target rounds to exactly zero, and the gradients of a row no longer sum to zero. _Softmax
+cancellation_: when the targets are the probabilities of a teacher and the student is close to
+it, the gradient is the rounding error of two nearly equal numbers. The paper gives forms without
+either defect and shows what they change in training: loss spikes, grokking, distillation.
+
+== What this study does
+
+. Measures both defects with SKaiNET, on every target, against a high-precision reference.
+. Measures the fix that went into SKaiNET (issue
+  https://github.com/SKaiNET-developers/SKaiNET/issues/1646[#1646], pull requests
+  https://github.com/SKaiNET-developers/SKaiNET/pull/1648[#1648] and
+  https://github.com/SKaiNET-developers/SKaiNET/pull/1651[#1651]).
+. Repeats the training experiments of the paper in Kotlin.
+. Reports what the paper does not cover: what a framework has to do to carry the fix through its
+  kernels, a compiler that reorders floating point, an export to StableHLO, IREE, and several
+  targets.
+
+link:CLAIMS.adoc[CLAIMS] lists the claims of the paper and where each stands.
+link:NOTES.adoc[NOTES] has the reading notes and every assumption.
+link:experiments/README.adoc[experiments] lists the experiments.
+
+== Status
+
+Bootstrap. One experiment runs: `E01`, the two worked examples of the paper, with the released
+SKaiNET 0.67.0, which has both defects. The numbers with the fix need the first release that
+contains it.
+
+== Run
+
+[source,shell]
+----
+./gradlew :studies:2026-barron-softmax-fix:run --args="E01"       # JVM: results/ and paper/generated/
+./gradlew :studies:2026-barron-softmax-fix:allTests -i | grep RESULT   # the records of every target
+./gradlew :studies:2026-barron-softmax-fix:run -PskainetVersion=<version>   # another SKaiNET release
+make -C studies/2026-barron-softmax-fix/paper                      # the report
+----

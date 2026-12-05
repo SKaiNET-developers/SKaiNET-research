@@ -1,0 +1,13 @@
+= Notes
+
+== Reading notes
+
+== What the paper leaves unsaid
+
+== Assumptions made so far
+
+== Findings while building (not yet experiments)
+
+== Deviations from the paper
+
+None yet.

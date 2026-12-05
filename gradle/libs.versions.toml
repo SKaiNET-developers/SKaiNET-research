@@ -1,0 +1,22 @@
+[versions]
+# Keep in step with the Kotlin version SKaiNET is built with.
+kotlin = "2.4.21"
+# The released SKaiNET version every study builds against. A result in a paper names the
+# version it was measured with; a study that compares versions sets its own in its build file.
+skainet = "0.67.0"
+
+[libraries]
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+
+# SKaiNET through its BOM: the BOM pins every sk.ainet.core artifact.
+skainet-bom = { module = "sk.ainet:skainet-bom", version.ref = "skainet" }
+skainet-lang-core = { module = "sk.ainet.core:skainet-lang-core" }
+skainet-compile-core = { module = "sk.ainet.core:skainet-compile-core" }
+skainet-compile-dag = { module = "sk.ainet.core:skainet-compile-dag" }
+skainet-compile-hlo = { module = "sk.ainet.core:skainet-compile-hlo" }
+skainet-backend-cpu = { module = "sk.ainet.core:skainet-backend-cpu" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

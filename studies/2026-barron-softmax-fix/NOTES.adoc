@@ -1,0 +1,56 @@
+= Notes
+
+== Reading notes (arXiv:2610.31642v3, HTML version)
+
+* Section 2: softmax collapse. Margin `m = z_t - log(sum of exp(z_j), j != t)`. Exact gradient
+  `g_t = -exp(-m) / (1 + exp(-m))`. Standard code computes `q_t - 1`, which is 0 once
+  `1 + exp(-m)` rounds to 1. Cliffs: about 5.5 (bf16), 16.6 (fp32), 36.7 (fp64).
+* The fix for the hard target: `L = softplus(-m)` with `m = -LSE_{j != t}(z_j - z_t)`, and
+  `g_t = -(sum of g_j, j != t)`. For `log_softmax`: shift by the largest logit, set that entry to
+  exactly 0, subtract `log1p` of the sum of the others.
+* Section 3: softmax cancellation, and the form from `delta = z_S - z_T` (Eq. 9). The gradient is
+  made zero-sum with `g = u - q * sum(u)`. The loss sets it with a stop-gradient.
+* Erratum of v3: an earlier listing used `softplus(log s)`, which differentiates through `log 0`
+  when all but one logit is `-inf`; the fix is `log1p(s)`. Credited to Maaz (2026), arXiv:2610.36427.
+* Section 6 compares against a uniform zero-sum projection (Liu et al. 2026, arXiv:2605.06152:
+  "subtract the mean logit gradient") and StableMax (Prieto et al. 2025).
+* The paper names no code repository. Its code is printed in the paper (JAX, optax).
+* The paper says nothing about compilers, fast-math, hardware, export formats or frameworks
+  other than naming JAX, PyTorch and TensorFlow as having the standard form.
+
+== What the paper leaves unsaid
+
+To be settled from the PDF and its figures before the experiment that needs it. Until then these
+are open, and every choice we make is written here.
+
+* Fig. 2: architecture, learning rate, betas, batch size and number of steps are not in the text.
+* Fig. 4: the epsilon values other than 0.
+* Table 1: the number of seeds. The HTML shows "33-55 seeds", most likely "3-5".
+* Table 1 and Fig. 5-6: batch size beyond "full-batch", parameter count, initialisation.
+* Fig. 2 uses weight decay 0 for `a^2 + b^2 mod 97`; Fig. 6 uses 0.2 for the same task.
+
+== Assumptions made so far
+
+* The inputs of the worked examples are the float32 numbers nearest to the decimals the paper
+  prints. `2 - 1e-7` in float32 is `1.9999999` (a step of `1.19e-7` below 2). The reference is
+  computed from those float32 numbers, so it differs in the fifth digit from a reference computed
+  from the decimals.
+
+== Findings while building (not yet experiments)
+
+* *JS is a different machine.* With SKaiNET 0.67.0, `logSoftmax((9, -9, -9))` is `[0, -18, -18]`
+  on JVM, wasmJs and macosArm64, and `[-3.046e-8, -18, -18]` on JS. On JS a Kotlin `Float` is a
+  JavaScript number, a double, and the kernel's intermediate sum does not round to 1. The
+  gradient of the cross-entropy at the target is `0` on the three targets and `-5.96e-8` on JS,
+  one float32 step, where the reference is `-3.046e-8`. So JS does not have the defect of the
+  paper here, and has another one. E02 measures this properly.
+* *A float has no single text.* The JVM prints `7.450581e-9` and Kotlin/Native `7.4505806e-9` for
+  the same float32; JS prints the widened double. Records of two targets are compared as numbers.
+* *The second defect and the interface.* Given the probabilities `p` of the teacher as float32
+  numbers, the exact gradient `q - p` at equal logits is the rounding error of `p`, not zero. A
+  loss that receives `p` cannot return zero there. The form of the paper needs the teacher's
+  logits, which is why SKaiNET got a separate `DistillationLoss(studentLogits, teacherLogits)`.
+
+== Deviations from the paper
+
+None yet.

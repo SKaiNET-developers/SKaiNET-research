@@ -1,0 +1,10 @@
+= paper-kit
+
+What every report of this repository shares.
+
+* `preamble.tex`: packages and macros. `\generated{name}` reads `generated/name.tex`, a table the
+  runner wrote from `results/`.
+* `paper.mk`: `make` builds `main.pdf` with the LaTeX of the machine; `make docker` builds it in
+  the container `texlive/texlive:latest-small`.
+
+A report keeps to the sections of `template/paper/`, so that two studies can be read side by side.

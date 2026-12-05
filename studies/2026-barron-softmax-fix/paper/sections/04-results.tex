@@ -1,0 +1,24 @@
+\section{Results}
+
+\subsection{The worked examples (E01)}
+
+Table~\ref{tab:e01} has the values \skainet{} 0.67.0 computes on the JVM in FP32, beside the
+reference. Both defects are there. For the logits $(9, -9, -9)$ with target $0$, the logarithm of
+the largest probability, the loss, and the gradient at the target are exactly zero. With the
+probabilities of a teacher at $(2, 1, 0)$ as targets, the gradient of a student at the same
+logits is not zero, and the gradient of a student $10^{-7}$ away is wrong in every entry.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \generated{e01-worked-examples-skainet-0.67.0}
+  \caption{The worked examples of \citet{barron2026}, computed by \skainet{} 0.67.0 (before the
+    fix) on the JVM in FP32. \emph{Reference}: decimal arithmetic with 50 digits. \emph{Entry} is
+    the index of the logit.}
+  \label{tab:e01}
+\end{table}
+
+The same numbers come out on WebAssembly and as a native binary on macOS. The JavaScript target
+gives different ones; Section~\ref{sec:beyond} comes back to this.
+
+\emph{The values with the fix, and all other experiments: \notmeasured.}

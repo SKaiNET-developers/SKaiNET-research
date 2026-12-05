@@ -1,0 +1,103 @@
+= Claims of the paper and where each stands
+
+One row per claim of arXiv:2610.31642v3. _Experiment_ is the experiment of this study that
+measures it; link:experiments/README.adoc[experiments] describes them.
+
+A claim about a defect is *reproduced* when SKaiNET without the fix shows it. A claim about the
+fix is *reproduced* when SKaiNET with the fix is within a relative error of `1e-4` of the
+high-precision reference (`Reference.REPRODUCED`), on the target named. Training claims get their
+tolerance when their experiment is written, before it runs.
+
+[cols="1,5,2,1,4",options="header"]
+|===
+| # | Claim | Source | Experiment | Status
+
+| C1
+| Softmax collapse: for a margin above a cliff, `log_softmax` is exactly 0 at the largest logit, the cross-entropy is 0, and its gradient at the target is 0 while the others are not.
+| Sec. 2, Eq. 3-4, worked example `(9, -9, -9)`
+| E01
+| *Defect reproduced* with SKaiNET 0.67.0 on JVM, wasmJs and macosArm64: `[0, -18, -18]`, loss `0`, gradient `[0, 1.523e-8, 1.523e-8]`. On JS the same source gives other numbers (see NOTES). The fix: not measured, no release yet.
+
+| C2
+| The cliff is at a margin of about 5.5 in bf16, 16.6 in fp32 and 36.7 in fp64.
+| Sec. 2
+| E02
+| Not started.
+
+| C3
+| The fixed forms keep the gradient at the target down to exponent underflow (a margin of about 88 in fp32), and the gradients sum to zero.
+| Sec. 2, Eq. 5-7
+| E02
+| Not started.
+
+| C4
+| Softmax cancellation: with the probabilities of a teacher as targets, the gradient is not zero when student and teacher logits are equal, and is wrong when they are close.
+| Sec. 3, Eq. 8, worked example `(2, 1, 0)`
+| E01
+| *Defect reproduced* with SKaiNET 0.67.0 on the JVM: `[5.96e-8, 1.49e-8, 7.45e-9]` at equal logits, where the reference is zero. The fix (`DistillationLoss`): not measured, no release yet.
+
+| C5
+| The fixed soft-target form is exactly zero at equal logits and matches the float64 gradient near them.
+| Sec. 3, Eq. 9
+| E01, E03
+| Not measured, no release yet.
+
+| C6
+| With Adam and weight decay, standard cross-entropy shows loss spikes ("slingshots") at the fp32 cliff; the fixed form does not.
+| Sec. 4, Fig. 2
+| E07
+| Not started.
+
+| C7
+| The margin settles near `log(1/eps)` of Adam's epsilon.
+| Sec. 5, Eq. 10-11, Fig. 3-4
+| E10
+| Not started. Needs the LaProp optimizer.
+
+| C8
+| Grokking on modular addition: test accuracy and final margin for fixed and standard cross-entropy, three epsilons, bf16, fp32 and fp64.
+| Sec. 6, Table 1, Fig. 5
+| E06, E11
+| Not started.
+
+| C9
+| A uniform zero-sum projection of the gradient (Liu et al. 2026) and StableMax (Prieto et al. 2025) do not match the fixed form.
+| Sec. 6, Table 1
+| E06
+| Not started.
+
+| C10
+| The fixed form reaches full test accuracy on four grokking benchmarks in fp32.
+| Sec. 6, Fig. 6
+| E08
+| Not started.
+
+| C11
+| In distillation, standard cross-entropy drives the student away from the teacher or leaves a floor; the fixed form keeps the divergence at zero.
+| Sec. 7, Fig. 7
+| E09
+| Not started.
+
+| C12
+| The fixed forms cost no meaningful slowdown.
+| Introduction, Conclusion
+| E12
+| Not started. The paper gives no benchmark.
+|===
+
+== Beyond the paper
+
+Hypotheses of this study. None is a result yet.
+
+[cols="1,6,1,3",options="header"]
+|===
+| # | Hypothesis | Experiment | Status
+
+| H1 | Both defects are properties of the arithmetic, and show in a stack that shares no code with JAX. | E01 | Supported by E01 on SKaiNET 0.67.0.
+| H2 | A probability-weighted zero-sum rule on the backward pass of softmax and log-softmax (`g - q * sum(g)`) gives the training behaviour of the fixed cross-entropy, where the uniform projection does not. | E05, E06 | Not started.
+| H3 | A compiler that may reorder floating point undoes the fixed form unless the kernel is written against it. | E02 | Observed once in SKaiNET's native kernel (`-ffast-math`); not yet an experiment.
+| H4 | One Kotlin source shows a different defect on each target. | E01, E02 | First evidence in E01: JS differs from JVM, wasmJs and macosArm64.
+| H5 | The fixed form can be stated in StableHLO without an arg-max and survives IREE in f32, f16 and bf16. | E04 | Not started.
+| H6 | The second defect cannot be fixed behind an interface that takes probabilities; it needs the teacher's logits. | E01, E09 | Argued in NOTES; not yet measured.
+| H7 | A reference library cannot be the oracle for this class of defect. | E01 | PyTorch 2.3.1 shows both defects (measured for skainet-ground-truth suites TS-021 and TS-022).
+|===

@@ -1,0 +1,23 @@
+% Generated from results/E01/jvm/fp32/records.jsonl (SKaiNET 0.67.0). Do not edit: run the experiment again.
+\begin{tabular}{lrrrl}
+\toprule
+Quantity & Entry & SKaiNET, FP32 & Reference & Defect \\
+\midrule
+log-softmax & $0$ & $0$ & $-3.046 \cdot 10^{-8}$ & collapse \\
+ & $1$ & $-18$ & $-18$ &  \\
+ & $2$ & $-18$ & $-18$ &  \\
+gradient of softmax, first entry & $0$ & $0$ & $3.046 \cdot 10^{-8}$ & collapse \\
+ & $1$ & $-1.523 \cdot 10^{-8}$ & $-1.523 \cdot 10^{-8}$ &  \\
+ & $2$ & $-1.523 \cdot 10^{-8}$ & $-1.523 \cdot 10^{-8}$ &  \\
+cross-entropy & $0$ & $0$ & $3.046 \cdot 10^{-8}$ & collapse \\
+gradient of cross-entropy & $0$ & $0$ & $-3.046 \cdot 10^{-8}$ & collapse \\
+ & $1$ & $1.523 \cdot 10^{-8}$ & $1.523 \cdot 10^{-8}$ &  \\
+ & $2$ & $1.523 \cdot 10^{-8}$ & $1.523 \cdot 10^{-8}$ &  \\
+gradient, student near teacher & $0$ & $0$ & $-4.596 \cdot 10^{-8}$ & cancellation \\
+ & $1$ & $4.470 \cdot 10^{-8}$ & $4.144 \cdot 10^{-8}$ &  \\
+ & $2$ & $7.451 \cdot 10^{-9}$ & $4.513 \cdot 10^{-9}$ &  \\
+gradient, student equal to teacher & $0$ & $5.960 \cdot 10^{-8}$ & $0$ & cancellation \\
+ & $1$ & $1.490 \cdot 10^{-8}$ & $0$ &  \\
+ & $2$ & $7.451 \cdot 10^{-9}$ & $0$ &  \\
+\bottomrule
+\end{tabular}
