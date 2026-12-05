@@ -57,6 +57,21 @@ studies/
 make -C studies/2026-fix-for-softmax-and-cross-entropy/papers/reproduction  # the report (needs LaTeX, or Docker)
 ----
 
+== The paper as PDF
+
+Without LaTeX on your machine: the workflow _Papers_ renders every paper of a branch.
+
+[source,shell]
+----
+gh workflow run papers.yml --ref <branch>     # or: Actions > Papers > Run workflow, pick the branch
+gh run watch                                  # wait for it
+gh run download --name 'papers-*' --dir pdf   # <study>--<paper>.pdf
+----
+
+CI runs the same workflow on every pull request and on `main`; the PDFs are in the artifact
+`papers-<branch>-<commit>` of the run. A branch needs `.github/workflows/papers.yml`, so one cut
+before it was added has to merge `main` first.
+
 == Rules
 
 . A number in a report comes from a file in `results/`. Tables are generated; none is typed.

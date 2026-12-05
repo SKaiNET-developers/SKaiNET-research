@@ -1,0 +1,53 @@
+name: Papers
+
+# Renders every paper to PDF.
+#   - By hand, on any branch: Actions > Papers > Run workflow, and pick the branch.
+#     Or: gh workflow run papers.yml --ref <branch>
+#   - From CI, on every push to main and every pull request.
+# The PDFs are in the artifact of the run, one file per paper.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    # Every paper builds from a clean checkout, with the tables that are committed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: texlive/texlive:latest-small
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the papers
+        run: |
+          for paper in studies/*/papers/* template/papers/*; do
+            echo "::group::$paper"
+            make -C "$paper" all
+            echo "::endgroup::"
+          done
+
+      # One flat folder: <study>--<paper>.pdf. The template's paper is built as a check only.
+      - name: Collect the PDFs
+        id: collect
+        run: |
+          mkdir -p pdf
+          for paper in studies/*/papers/*; do
+            study="$(basename "$(dirname "$(dirname "$paper")")")"
+            cp "$paper/main.pdf" "pdf/$study--$(basename "$paper").pdf"
+          done
+          ls -l pdf
+          ref="$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-')"
+          sha="$(printf '%s' "$GITHUB_SHA" | cut -c1-7)"
+          echo "name=papers-$ref-$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the PDFs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.collect.outputs.name }}
+          path: pdf/*.pdf
+          if-no-files-found: error
