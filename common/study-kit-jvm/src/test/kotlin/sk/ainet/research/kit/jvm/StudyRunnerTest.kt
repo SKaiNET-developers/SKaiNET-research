@@ -78,4 +78,28 @@ class StudyRunnerTest {
             table.render("results/x"),
         )
     }
+
+    @Test
+    fun the_text_of_iree_run_module_is_read() {
+        assertEquals(
+            listOf(0.0, -18.0, -18.0, -0.693147, -0.693147, -25.6875),
+            Iree.parseText("EXEC @logSoftmax\nresult[0]: hal.buffer_view\n2x3xbf16=[0 -18 -18][-0.693147 -0.693147 -25.6875]\n").toList(),
+        )
+        assertEquals(listOf(Double.NEGATIVE_INFINITY, 1.5e-8), Iree.parseText("2xf32=-inf 1.5E-08\n").toList())
+    }
+
+    @Test
+    fun a_npy_file_of_half_floats_is_read() {
+        val header = "{'descr': '<f2', 'fortran_order': False, 'shape': (3,), }".padEnd(53) + "\n"
+        val bytes = java.io.ByteArrayOutputStream()
+        bytes.write(byteArrayOf(0x93.toByte()) + "NUMPY".toByteArray() + byteArrayOf(1, 0, header.length.toByte(), 0))
+        bytes.write(header.toByteArray())
+        for (value in listOf(1f, -18f, 0.5f)) {
+            val half = java.lang.Float.floatToFloat16(value).toInt()
+            bytes.write(half and 0xFF); bytes.write((half shr 8) and 0xFF)
+        }
+        val file = Files.createTempFile("half", ".npy")
+        Files.write(file, bytes.toByteArray())
+        assertEquals(listOf(1.0, -18.0, 0.5), Iree.readNpy(file).toList())
+    }
 }

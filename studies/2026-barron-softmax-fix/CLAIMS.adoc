@@ -21,8 +21,8 @@ tolerance when their experiment is written, before it runs.
 | C2
 | The cliff is at a margin of about 5.5 in bf16, 16.6 in fp32 and 36.7 in fp64.
 | Sec. 2
-| E02
-| *Partly reproduced* for fp32 with SKaiNET 0.67.0, three classes, step 0.5. Gradient of softmax: exactly zero from a margin of 16.3 (paper: about 16.6). Log-softmax and cross-entropy: from 15.3, because 0.67.0 adds the small logarithm to the largest logit before subtracting (see NOTES). bf16 and fp64: not measured.
+| E02, E04
+| *Reproduced* for bf16 and fp32, three classes, step 0.5. Through StableHLO and IREE (E04), log-softmax is exactly zero from a margin of 5.8 in bf16 (paper: about 5.5) and 16.3 in fp32 (paper: about 16.6); fp16, which the paper does not give, from 7.3. On the CPU backend (E02) the gradient of softmax is zero from 16.3; log-softmax and cross-entropy from 15.3, because the kernel of 0.67.0 adds the small logarithm to the largest logit before subtracting (see NOTES). fp64: not measured, SKaiNET has no float64 computation.
 
 | C3
 | The fixed forms keep the gradient at the target down to exponent underflow (a margin of about 88 in fp32), and the gradients sum to zero.
@@ -97,7 +97,7 @@ Hypotheses of this study. None is a result yet.
 | H2 | A probability-weighted zero-sum rule on the backward pass of softmax and log-softmax (`g - q * sum(g)`) gives the training behaviour of the fixed cross-entropy, where the uniform projection does not. | E05, E06 | Not started.
 | H3 | A compiler that may reorder floating point undoes the fixed form unless the kernel is written against it. | E02 | Observed once in SKaiNET's native kernel (`-ffast-math`); not yet an experiment: the native kernel is not on the classpath of the study.
 | H4 | One Kotlin source shows a different defect on each target. | E01, E02 | *Supported* for SKaiNET 0.67.0. JVM and wasmJs agree in every bit; macosArm64 differs in two values by one rounding step. JS: log-softmax is zero from a margin of 34.3 instead of 15.3, and the gradient of the cross-entropy is wrong by a factor of two before it is zero from 17.8.
-| H5 | The fixed form can be stated in StableHLO without an arg-max and survives IREE in f32, f16 and bf16. | E04 | Not started.
+| H5 | The fixed form can be stated in StableHLO without an arg-max and survives IREE in f32, f16 and bf16. | E04 | The standard form of 0.67.0 is measured through IREE and shows the cliffs of the paper. The fixed form: not measured, no release yet.
 | H6 | The second defect cannot be fixed behind an interface that takes probabilities; it needs the teacher's logits. | E01, E09 | Argued in NOTES; not yet measured.
 | H8 | The loss must be defined for a logit of minus infinity (the input of the paper's erratum). | E03 | SKaiNET 0.67.0 and its current development branch return not-a-number for loss and gradient as soon as one logit is minus infinity. To be reported upstream.
 | H7 | A reference library cannot be the oracle for this class of defect. | E01 | PyTorch 2.3.1 shows both defects (measured for skainet-ground-truth suites TS-021 and TS-022).

@@ -36,8 +36,38 @@ So the defect of the paper is not a property of a source text. The same lines ha
 $15.3$ or at $34.3$, and a gradient that is zero or wrong by a factor of two, depending on what
 the target does with a 32-bit float.
 
-\subsection{Compilers and the compiled path}
+\subsection{The compiled path: StableHLO and IREE (E04)}
+
+\skainet{} exports a traced computation to StableHLO, and IREE compiles that for a processor. The
+compiled module computes in the float type of its tensors from end to end and rounds after every
+operation, as the implementation of the paper does. The CPU backend of \skainet{} computes a
+narrow float in FP32 and rounds once, so only the compiled path can show the cliff of a narrow
+type. Release 0.67.0 exports log-softmax in the standard form of the paper,
+$(z - z_{\max}) - \log \sum_j e^{z_j - z_{\max}}$.
+
+Table~\ref{tab:e04} has the sweep of E02 through that path. The cliffs of
+\citet{barron2026softmaxfix} are there: bf16 from a margin of $5.8$ (paper: about $5.5$), fp32 from
+$16.3$ (paper: about $16.6$); the sweep has a step of $0.5$. For fp16, which the paper does not
+give, it is $7.3$.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \generated{e04-compiled-skainet-0.67.0}
+  \caption{Log-softmax at the largest logit through StableHLO and IREE 3.11.0 (\code{llvm-cpu}),
+    exported by \skainet{} 0.67.0. Columns as in Table~\ref{tab:e02}; \emph{inaccurate} is a
+    relative error above $3 \cdot 10^{-2}$ (bf16), $4 \cdot 10^{-3}$ (fp16), $10^{-4}$ (fp32).}
+  \label{tab:e04}
+\end{table}
+
+The fp32 cliff of the compiled module, $16.3$, is not the cliff of the CPU kernel of the same
+release, $15.3$ (Table~\ref{tab:e02}). The export subtracts $z_{\max}$ first; the kernel adds the
+logarithm to $z_{\max}$ first. One operation of one framework in one release has two cliffs,
+depending on whether it is run or compiled.
+
+Only the forward pass is measured: \skainet{} does not export a backward pass to StableHLO.
+
+\subsection{Compilers}
 
 \emph{Not measured yet.} To come, each with its experiment: what a compiler that may reorder
-floating point does to the fixed form; the fixed form in StableHLO and through IREE in f32, f16
-and bf16.
+floating point does to the fixed form, and the fixed form through IREE.

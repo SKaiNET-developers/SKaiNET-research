@@ -58,6 +58,11 @@ Measured by E01, E02 and E03 with SKaiNET 0.67.0, FP32.
   `logSoftmax` itself is right. The loss multiplies log-softmax by a one-hot selector, and
   `0 * -inf` is not a number. Checked on the development branch of SKaiNET after pull request
   1651 as well: still there. To be reported upstream.
+* *The compiled path has the cliffs of the paper.* Through StableHLO and IREE (E04), where a
+  narrow float is rounded after every operation: bf16 5.8, fp16 7.3, fp32 16.3. The fp32 cliff of
+  the compiled module (16.3) is not that of the CPU kernel (15.3): the export subtracts `z_max`
+  first, the kernel of 0.67.0 does not. Two implementations of one operation in one framework,
+  one release, two cliffs.
 * *A float has no single text.* The JVM prints `7.450581e-9` and Kotlin/Native `7.4505806e-9` for
   the same float32; JS prints the widened double. Records store the bit patterns (`...Bits`), and
   targets are compared by those.
@@ -65,6 +70,37 @@ Measured by E01, E02 and E03 with SKaiNET 0.67.0, FP32.
   numbers, the exact gradient `q - p` at equal logits is the rounding error of `p`, not zero. A
   loss that receives `p` cannot return zero there. The form of the paper needs the teacher's
   logits, which is why SKaiNET got a separate `DistillationLoss(studentLogits, teacherLogits)`.
+
+== Related work
+
+From a first search on 2026-12-05. Each paper was read through a summary of its page, not in
+full; read it before citing a detail from it.
+
+* Liu, Cao, Li, Zhou (2026), _Grokking or Glitching? How Low-Precision Drives Slingshot Loss
+  Spikes_, arXiv:2605.06152. Slingshot spikes as a float artefact: the gradient of the correct
+  class rounds to zero. Their zero-sum projection is `g - (1/K) sum(g)`, uniform, and presented as
+  a diagnostic. An appendix guesses that framework and hardware explain a failed reproduction.
+* Prieto, Barsbey, Mediano, Birdal (2025), _Grokking at the Edge of Numerical Stability_, ICLR,
+  arXiv:2501.04697. Defines softmax collapse; StableMax. Appendix I: a re-implementation of
+  `log_softmax` that bypasses PyTorch's kernel keeps learning past a loss of zero. The closest
+  precedent for "not the formula alone"; one observation, not about targets or compilers.
+* Maaz (2026), _Property-Based Testing for Robust Softmax and Cross-Entropy_, arXiv:2610.36427.
+  Two invariants (Jacobian rows sum to zero; zero gradient at equal logits), PyTorch, float64, CPU.
+  The oracle is the invariant, not a high-precision value. Finds a not-a-number Jacobian in the
+  fix of the paper near the largest float.
+* Qiu, Yao (2026), _Why Low-Precision Transformer Training Fails: An Analysis on Flash Attention_,
+  ICLR, arXiv:2510.04212. bf16 failures from biased rounding when the row maximum of softmax
+  repeats. Reported as independent of hardware.
+* Compilers and backends changing numerics in general: Schlögl, Hofer, Böhme (NeurIPS 2023) on
+  inference frameworks; a PyTorch developer post (2024) on fused multiply-add making compiled
+  softmax differ from eager; S. Byrne, "Beware of fast-math". None found that has a softmax
+  gradient across compilation targets, or fast-math undoing a log-softmax.
+
+What this means for a paper of our own: the defects, their fixes and the cliff per float type are
+published. That compilers and backends change numerics is known in general. Not found: the cliff
+of one source measured across targets, a fast-math case on log-softmax, a restatement of the fix
+for a compiler without arg-max. The search was about eight queries and is not exhaustive; issue
+trackers were not searched.
 
 == Deviations from the paper
 
