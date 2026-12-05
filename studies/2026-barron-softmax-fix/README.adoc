@@ -34,16 +34,18 @@ link:experiments/README.adoc[experiments] lists the experiments.
 
 == Status
 
-Bootstrap. One experiment runs: `E01`, the two worked examples of the paper, with the released
-SKaiNET 0.67.0, which has both defects. The numbers with the fix need the first release that
-contains it.
+Measuring. Three unit-level experiments run on four targets (JVM, macosArm64, wasmJs, JS) with
+the released SKaiNET 0.67.0, which has both defects: `E01` the worked examples, `E02` a sweep of
+the margin, `E03` edge cases. The numbers with the fix need the first release that contains it.
+The training experiments are not started.
 
 == Run
 
 [source,shell]
 ----
-./gradlew :studies:2026-barron-softmax-fix:run --args="E01"       # JVM: results/ and paper/generated/
-./gradlew :studies:2026-barron-softmax-fix:allTests -i | grep RESULT   # the records of every target
+./gradlew :studies:2026-barron-softmax-fix:run                    # every experiment on the JVM
+./gradlew :studies:2026-barron-softmax-fix:run --args="E01"       # one experiment
+./gradlew :studies:2026-barron-softmax-fix:collect                # the other targets of this machine
 ./gradlew :studies:2026-barron-softmax-fix:run -PskainetVersion=<version>   # another SKaiNET release
 make -C studies/2026-barron-softmax-fix/paper                      # the report
 ----

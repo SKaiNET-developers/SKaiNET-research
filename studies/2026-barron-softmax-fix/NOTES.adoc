@@ -36,16 +36,31 @@ are open, and every choice we make is written here.
   computed from those float32 numbers, so it differs in the fifth digit from a reference computed
   from the decimals.
 
-== Findings while building (not yet experiments)
+== Findings
 
-* *JS is a different machine.* With SKaiNET 0.67.0, `logSoftmax((9, -9, -9))` is `[0, -18, -18]`
-  on JVM, wasmJs and macosArm64, and `[-3.046e-8, -18, -18]` on JS. On JS a Kotlin `Float` is a
-  JavaScript number, a double, and the kernel's intermediate sum does not round to 1. The
-  gradient of the cross-entropy at the target is `0` on the three targets and `-5.96e-8` on JS,
-  one float32 step, where the reference is `-3.046e-8`. So JS does not have the defect of the
-  paper here, and has another one. E02 measures this properly.
+Measured by E01, E02 and E03 with SKaiNET 0.67.0, FP32.
+
+* *The cliff of log-softmax depends on the size of the logits.* 0.67.0 computes
+  `z_k - (z_max + log(sum of exp(z_j - z_max)))`. The small logarithm is added to `z_max` first,
+  so it is lost at the rounding of `z_max`. With logits `(g/2, -g/2, -g/2)` the largest entry is
+  exactly zero from a margin of 15.3 (`z_max = 8`), not 16.6. A sweep over the size of the logits
+  at a fixed margin would show this directly; it is not written yet.
+* *Inaccurate long before zero.* The relative error of the largest entry of log-softmax, and of
+  the gradient at the target, is above `1e-4` from a margin of 7.3.
+* *JS is a different machine.* A Kotlin `Float` is a JavaScript number, a double; a value is
+  rounded to float32 when it is stored in a tensor. Log-softmax is zero from a margin of 34.3.
+  The gradient of the cross-entropy at the target is `-5.96e-8` at the first worked example
+  (reference `-3.046e-8`) and zero from 17.8.
+* *Targets otherwise agree.* JVM and wasmJs: every bit of every measured value. macosArm64: two
+  values of the sweep (`softmax_gradient`) differ by one rounding step.
+* *Minus infinity.* `CrossEntropyLoss` returns not-a-number for the loss and for every entry of
+  the gradient as soon as one logit is `-inf`, also when that class is not the target.
+  `logSoftmax` itself is right. The loss multiplies log-softmax by a one-hot selector, and
+  `0 * -inf` is not a number. Checked on the development branch of SKaiNET after pull request
+  1651 as well: still there. To be reported upstream.
 * *A float has no single text.* The JVM prints `7.450581e-9` and Kotlin/Native `7.4505806e-9` for
-  the same float32; JS prints the widened double. Records of two targets are compared as numbers.
+  the same float32; JS prints the widened double. Records store the bit patterns (`...Bits`), and
+  targets are compared by those.
 * *The second defect and the interface.* Given the probabilities `p` of the teacher as float32
   numbers, the exact gradient `q - p` at equal logits is the rounding error of `p`, not zero. A
   loss that receives `p` cannot return zero there. The form of the paper needs the teacher's

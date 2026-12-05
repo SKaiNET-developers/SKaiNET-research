@@ -8,6 +8,7 @@ import sk.ainet.lang.types.Int32
 import sk.ainet.research.kit.Experiment
 import sk.ainet.research.kit.ResultRecord
 import sk.ainet.research.kit.RunContext
+import sk.ainet.research.kit.bits
 
 /**
  * The two worked examples of the paper (Sections 2 and 3), computed by SKaiNET in FP32.
@@ -39,18 +40,18 @@ object E01WorkedExamples : Experiment {
         val logSoftmax = differentiate(collapseLogits) { x -> x.ops.logSoftmax(x, 1) }
         val forwardContext = recordingContext()
         val x = forwardContext.fromFloatArray<FP32, Float>(Shape(1, 3), FP32::class, collapseLogits.copyOf())
-        records += record("log_softmax", mapOf("logits" to collapseLogits, "measured" to x.ops.logSoftmax(x, 1).floats()))
-        records += record("softmax", mapOf("logits" to collapseLogits, "measured" to x.ops.softmax(x, 1).floats()))
+        records += record("log_softmax", mapOf("logits" to collapseLogits) + measured(x.ops.logSoftmax(x, 1).floats()))
+        records += record("softmax", mapOf("logits" to collapseLogits) + measured(x.ops.softmax(x, 1).floats()))
         // The gradient of the sum of log_softmax is not one of the paper's numbers; it is kept as a
         // check that the tape runs: every row of that Jacobian sums to zero, so the result is small.
-        records += record("log_softmax_sum_gradient", mapOf("logits" to collapseLogits, "measured" to logSoftmax.gradient))
+        records += record("log_softmax_sum_gradient", mapOf("logits" to collapseLogits) + measured(logSoftmax.gradient))
 
         val softmaxFirst = differentiate(collapseLogits) { logits ->
             val q = logits.ops.softmax(logits, 1)
             val first = fromFloatArray<FP32, Float>(Shape(1, 3), FP32::class, floatArrayOf(1f, 0f, 0f))
             q.ops.multiply(q, first)
         }
-        records += record("softmax_first_entry_gradient", mapOf("logits" to collapseLogits, "measured" to softmaxFirst.gradient))
+        records += record("softmax_first_entry_gradient", mapOf("logits" to collapseLogits) + measured(softmaxFirst.gradient))
 
         val crossEntropy = differentiate(collapseLogits) { logits ->
             val target = fromIntArray<Int32, Int>(Shape(1), Int32::class, intArrayOf(COLLAPSE_TARGET))
@@ -58,11 +59,11 @@ object E01WorkedExamples : Experiment {
         }
         records += record(
             "cross_entropy_loss",
-            mapOf("logits" to collapseLogits, "targetClass" to COLLAPSE_TARGET, "measured" to crossEntropy.value),
+            mapOf("logits" to collapseLogits, "targetClass" to COLLAPSE_TARGET) + measured(crossEntropy.value),
         )
         records += record(
             "cross_entropy_gradient",
-            mapOf("logits" to collapseLogits, "targetClass" to COLLAPSE_TARGET, "measured" to crossEntropy.gradient),
+            mapOf("logits" to collapseLogits, "targetClass" to COLLAPSE_TARGET) + measured(crossEntropy.gradient),
         )
 
         // Softmax cancellation: cross-entropy with the probabilities of the teacher as targets.
@@ -74,7 +75,7 @@ object E01WorkedExamples : Experiment {
             }
             records += record(
                 "soft_target_cross_entropy_gradient_$case",
-                mapOf("logits" to student, "teacherLogits" to teacherLogits, "measured" to soft.gradient),
+                mapOf("logits" to student, "logitsBits" to student.bits(), "teacherLogits" to teacherLogits) + measured(soft.gradient),
             )
         }
         return records

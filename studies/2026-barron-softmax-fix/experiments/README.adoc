@@ -7,8 +7,8 @@ An id never changes. An experiment that is planned has its id reserved here.
 | Id | What it measures | Maps to | State
 
 | link:E01-worked-examples.adoc[E01] | The two worked examples, FP32, on every target | Sec. 2-3, printed values | Runs
-| E02 | A sweep of the margin: where the gradient at the target becomes zero, per float type and target, with and without the native kernel | Sec. 2, cliffs; H3, H4 | Planned
-| E03 | Edge cases: `-inf` logits, equal largest logits, a class dimension that is not the last, distillation at and near equal logits | Sec. 2-3, erratum | Planned
+| link:E02-margin-sweep.adoc[E02] | A sweep of the margin: where log-softmax and the gradients at the target are lost, FP32, on every target | Sec. 2, cliffs; H4 | Runs. Other float types and the native kernel: planned
+| link:E03-edge-cases.adoc[E03] | Edge cases: equal largest logits, logits of minus infinity, a class dimension that is not the last | Sec. 2, erratum | Runs
 | E04 | The same measurements through StableHLO and IREE, f32, f16, bf16 | H5 | Planned
 | E05 | The loss variants of the comparison, each against the reference | Sec. 6, methods | Planned
 | E06 | Grokking on `a + b mod 31`, FP32: test accuracy and final margin per variant and epsilon | Table 1 (fp32), Fig. 5 | Planned

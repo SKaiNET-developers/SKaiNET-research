@@ -12,13 +12,68 @@ logits is not zero, and the gradient of a student $10^{-7}$ away is wrong in eve
   \centering
   \small
   \generated{e01-worked-examples-skainet-0.67.0}
-  \caption{The worked examples of \citet{barron2026}, computed by \skainet{} 0.67.0 (before the
+  \caption{The worked examples of \citet{barron2026softmaxfix}, computed by \skainet{} 0.67.0 (before the
     fix) on the JVM in FP32. \emph{Reference}: decimal arithmetic with 50 digits. \emph{Entry} is
     the index of the logit.}
   \label{tab:e01}
 \end{table}
 
-The same numbers come out on WebAssembly and as a native binary on macOS. The JavaScript target
-gives different ones; Section~\ref{sec:beyond} comes back to this.
+WebAssembly and the native binary on macOS give the same bits for every value of this
+experiment. The JavaScript target gives different ones; Section~\ref{sec:beyond} comes back to this.
+
+\subsection{Where the gradient is lost (E02)}
+
+One row of logits $(g/2, -g/2, -g/2)$ with target $0$ per gap $g$ from $1$ to $100$ in steps of
+$0.5$; the margin is $m = g - \ln 2$. Table~\ref{tab:e02} gives, per target, the smallest margin
+at which a quantity is exactly zero although its reference is not, and the smallest margin at
+which its relative error exceeds $10^{-4}$.
+
+\begin{table}[ht]
+  \centering
+  \footnotesize\setlength{\tabcolsep}{4pt}
+  \generated{e02-cliffs-skainet-0.67.0}
+  \caption{Margin sweep with \skainet{} 0.67.0 in FP32, three classes. \emph{Exactly zero from}:
+    the smallest margin with a measured value of exactly zero and a reference that is not.
+    \emph{Inaccurate from}: the smallest margin with a relative error above $10^{-4}$.
+    \emph{Zero is right from}: the smallest margin at which the reference itself rounds to zero;
+    it does not within this sweep.}
+  \label{tab:e02}
+\end{table}
+
+Three things stand out.
+
+\paragraph{The cliff of the gradient of softmax is where the paper puts it.} On the JVM, as a
+native binary and on WebAssembly, the gradient of softmax at its largest entry is exactly zero
+from a margin of $16.3$. \citet{barron2026softmaxfix} give about $16.6$ for fp32; the sweep has a
+step of $0.5$.
+
+\paragraph{Log-softmax and cross-entropy fail one unit earlier, and it depends on the size of
+the logits.} They are exactly zero from $15.3$. \skainet{} 0.67.0 computes log-softmax as
+$z_k - (z_{\max} + \log \sum_j e^{z_j - z_{\max}})$. The small logarithm is added to
+$z_{\max}$ before it is subtracted, so it is lost at the rounding of $z_{\max}$, here $g/2 = 8$,
+and not at the rounding of $1$. The margin at which this happens grows with the largest logit; a
+form that subtracts $z_{\max}$ first does not have that dependence.
+
+\paragraph{The values are inaccurate long before they are zero.} The relative error of the
+largest entry of log-softmax, and of the gradient at the target, exceeds $10^{-4}$ from a margin
+of $7.3$. The paper describes the point at which the gradient vanishes; the same rounding costs
+digits at every margin below it.
+
+\subsection{Edge cases (E03)}
+
+Two equal largest logits are computed correctly. A logit of $-\infty$ is not: with \skainet{}
+0.67.0 the cross-entropy and its gradient are not a number on every target as soon as one logit
+is $-\infty$, also when that class is not the target, while log-softmax itself is correct
+(Table~\ref{tab:e03}). The loss multiplies log-softmax by a one-hot selector, and
+$0 \cdot (-\infty)$ is not a number. Version~3 of the paper has an erratum for the same input:
+an earlier listing of its fixed form returned a gradient that is not a number there.
+
+\begin{table}[ht]
+  \centering
+  \footnotesize\setlength{\tabcolsep}{4pt}
+  \generated{e03-edge-cases-skainet-0.67.0}
+  \caption{Edge cases with \skainet{} 0.67.0 in FP32: the defect of each case per target.}
+  \label{tab:e03}
+\end{table}
 
 \emph{The values with the fix, and all other experiments: \notmeasured.}

@@ -2,7 +2,7 @@
 
 With logits $z \in \mathbb{R}^C$, a target class $t$ and $q = \operatorname{softmax}(z)$, the
 cross-entropy $L = -\log q_t$ has the gradient $g_k = q_k - [k = t]$, which sums to zero.
-\citet{barron2026} define the margin
+\citet{barron2026softmaxfix} define the margin
 \[
   m = z_t - \log \sum_{j \ne t} e^{z_j},
   \qquad\text{so that}\qquad
