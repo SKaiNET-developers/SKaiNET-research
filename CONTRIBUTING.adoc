@@ -11,6 +11,11 @@
 . Read the paper to the end before writing code. Write into `NOTES.adoc` what it claims, what it
   leaves unsaid (hyperparameters, seeds), and every assumption you make for it.
 . List the claims in `CLAIMS.adoc`, one row each, with the figure or table they come from.
+. Keep `DIFFERENCES.adoc` while you work: every point at which the implementation or the measurement
+  is not that of the paper, the reason, and whether its effect is measured. Write it when the
+  difference is made, not at the end.
+. Cite the paper as its authors give it (their BibTeX entry, key included), in `DIFFERENCES.adoc`
+  and in `refs.bib` of every paper of the study.
 
 == An experiment
 

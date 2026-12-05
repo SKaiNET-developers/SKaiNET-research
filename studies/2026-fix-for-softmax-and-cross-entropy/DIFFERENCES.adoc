@@ -1,0 +1,124 @@
+= How our approach differs from the paper
+
+A record of every point at which what SKaiNET does, and what this study does, is not what
+Barron, Gnanapragasam and Tschannen (2026) do. It is kept while the work goes on: a difference is
+written down when it is made, with the reason, and with whether its effect has been measured.
+
+The paper is cited as its authors give it:
+
+[source,bibtex]
+----
+@article{barron2026softmaxfix,
+  title   = {A Fix for Softmax and Cross-Entropy},
+  author  = {Barron, Jonathan T. and Gnanapragasam, Dan and Tschannen, Michael},
+  journal = {arXiv preprint arXiv:2610.31642},
+  year    = {2026}
+}
+----
+
+"The paper" below is version 3. What it does is taken from its HTML version; the listings are to
+be checked against the PDF when `reference/` is written. _Measured_ says whether this study has
+a result for the SKaiNET side yet; everything with the fix waits for the first SKaiNET release
+that contains it.
+
+== The fix
+
+[cols="2,4,4,3,2",options="header"]
+|===
+| Point | The paper | SKaiNET | Why different | Measured
+
+| Log-softmax, forward
+| Shift by the largest logit, found with an arg-max; set that entry to exactly 0; subtract `log1p` of the sum of the exponentials of the others.
+| The same form in the Kotlin kernel and in the C kernel. In the C kernel the largest entry is stored separately as `-log1p(...)`.
+| The C kernel is compiled with `-ffast-math`, which rewrote `(x - max) - log1p(s)` into the form that is exactly zero again.
+| No (needs the release). The rewrite by the compiler was seen once, in a test of SKaiNET.
+
+| Log-softmax, StableHLO
+| Not covered.
+| No arg-max: the entries equal to the maximum are counted. With `n` of them and `s` the sum of the others, `log(n) + log1p(s / n)`.
+| A compiled graph has no index of the maximum to branch on, and two equal largest logits must work.
+| Forward of the new form through IREE once, by hand, relative error `2e-8`. Not yet as an experiment.
+
+| Softmax, forward
+| `softmax(z) = exp(log_softmax(z))` with the fixed log-softmax.
+| Unchanged: `exp(z - max) / sum`.
+| A probability that rounds to 1 is the correct float of that probability. The defect is in the gradient, and is fixed there.
+| No.
+
+| Cross-entropy with a class index
+| A loss of its own: the target is taken out of the sum, `L = softplus(-m)` with `m = -LSE_{j != t}(z_j - z_t)`, written with `log1p`. Its gradient comes from differentiating that form: `g_t = -(sum of the other entries)`.
+| The loss is unchanged: `-sum(onehot * logSoftmax(z))`. The backward rules of `softmax` and `logSoftmax` are corrected instead: after the usual formula, `g - q * sum(g)`.
+| The correction is at one place and repairs both operations and every loss built on them, without a loss that knows its target. It uses only existing tensor operations, so a traced backward pass exports it.
+| No. Whether training behaves as with the form of the paper is hypothesis H2.
+
+| The zero-sum correction
+| Appears only inside the soft-target form (`g = u - q * sum(u)`). For the hard target the paper compares against a _uniform_ projection, `g - mean(g)` (Liu et al. 2026), and finds that it fails for a small epsilon of Adam.
+| Weighted by the probabilities, `g - q * sum(g)`, on the backward pass of both operations.
+| Uniform subtraction gives the target only `1/K` of what is missing; weighted by `q` it gives the dominating entry all of it.
+| No (H2).
+
+| Targets that are probabilities (distillation)
+| `soft_target_cross_entropy(z_S, z_T)`: the gradient from the difference of the logits (Eq. 9), set with a stop-gradient. The value is the cross-entropy `-sum(p * log q)`.
+| A separate loss, `DistillationLoss(temperature)`, with the same forms for the gradient. The value is `T^2 * KL(p ‖ q)`, computed as `log1p(sum(p * expm1(d)))` and clamped at zero from below.
+| The existing `CrossEntropyLoss` takes probabilities, and the form needs the teacher's logits, so it cannot be fixed behind that interface. KL is zero when the student matches; the factor `T^2` is the convention of Hinton et al. (2015). The two values differ by the entropy of `p`, which does not depend on the student.
+| No.
+
+| What the fix needed from the framework
+| `log1p`, `expm1`, `stop_gradient` of JAX.
+| `expm1` existed. `log1p` and `stopGradient` were added as tensor operations with backward rules and a StableHLO export.
+| A gradient that the tape cannot derive has to be set, and the tape had no way to do that.
+| Both operations through IREE in fp32, fp16, bf16, by hand.
+|===
+
+== The measurement
+
+[cols="2,4,4,3",options="header"]
+|===
+| Point | The paper | This study | Why different
+
+| Differentiation
+| Automatic differentiation of JAX.
+| A tape of tensor operations with a hand-written backward rule per operation.
+| It is how SKaiNET works. A defect in a rule is a defect of that rule, not of a derived formula.
+
+| Reference
+| float64, and the values printed in the paper.
+| Decimal arithmetic with 50 digits (`common/oracle`), from the float32 inputs.
+| float64 has the first defect too, at a larger margin. PyTorch 2.3.1 has both defects, so no framework is the reference.
+
+| Inputs of the worked examples
+| Decimals (`2 - 1e-7`).
+| The float32 numbers nearest to those decimals; the reference is computed from them.
+| The framework is given float32 numbers. The reference differs in the fifth digit from one computed from the decimals.
+
+| Float types
+| bf16, fp32, fp64, each computed in that type.
+| fp32 on the CPU backend. A narrow float on the CPU backend is computed in fp32 and rounded once, so bf16 and fp16 are measured through IREE, where every operation rounds. No fp64: SKaiNET has no float64 computation.
+| What SKaiNET has.
+
+| Where it runs
+| One stack.
+| Four targets from one source (JVM, native, WebAssembly, JavaScript) and the compiled path (StableHLO, IREE).
+| It is what a multiplatform framework adds, and the targets do not agree: see `NOTES.adoc`.
+
+| What counts as the defect
+| The gradient at the target is exactly zero.
+| That, and separately the smallest margin at which the relative error exceeds `1e-4`.
+| The value is inaccurate long before it is zero (from a margin of 7.3 in fp32 with SKaiNET 0.67.0).
+
+| A logit of minus infinity
+| Erratum of version 3: an earlier listing gave a gradient that is not a number; fixed with `log1p`.
+| Measured as an edge case (E03). `CrossEntropyLoss` of SKaiNET returns not-a-number there; that is open.
+| Found by the edge cases of this study.
+
+| Training experiments
+| Sections 4 to 7.
+| Not started.
+| —
+|===
+
+== Not different
+
+* The definitions: the margin, the two defects, the meaning of the temperature.
+* The form of log-softmax on the CPU backend, and the formulas of Eq. 9 for distillation.
+* The worked examples and their expected values.

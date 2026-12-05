@@ -36,6 +36,7 @@ studies/
     README.adoc    the paper, the claims and their status, how to run
     STUDY.yaml     paper, licence, SKaiNET versions, targets
     CLAIMS.adoc    claim of the paper -> experiment -> our number -> verdict
+    DIFFERENCES.adoc  every point at which our approach is not that of the paper, and why
     NOTES.adoc     reading notes, deviations from the paper, open questions
     reference/     the authors' own code, run in Docker; the only place with Python
     kotlin/        the implementation with SKaiNET, and its experiments

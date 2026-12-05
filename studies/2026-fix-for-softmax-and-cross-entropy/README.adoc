@@ -33,6 +33,7 @@ either defect and shows what they change in training: loss spikes, grokking, dis
   targets.
 
 link:CLAIMS.adoc[CLAIMS] lists the claims of the paper and where each stands.
+link:DIFFERENCES.adoc[DIFFERENCES] records every point at which our approach is not that of the paper.
 link:NOTES.adoc[NOTES] has the reading notes and every assumption.
 link:experiments/README.adoc[experiments] lists the experiments.
 

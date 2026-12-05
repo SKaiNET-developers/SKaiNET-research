@@ -1,0 +1,35 @@
+= How our approach differs from the paper
+
+A record of every point at which what this study does is not what the paper does. Write a
+difference down when it is made, with the reason, and with whether its effect has been measured.
+
+The paper is cited as its authors give it:
+
+[source,bibtex]
+----
+THE BIBTEX ENTRY OF THE AUTHORS, UNCHANGED
+----
+
+== The method
+
+[cols="2,4,4,3,2",options="header"]
+|===
+| Point | The paper | This study | Why different | Measured
+
+| POINT | WHAT THE PAPER DOES | WHAT WE DO | REASON | Yes / No
+|===
+
+== The measurement
+
+[cols="2,4,4,3",options="header"]
+|===
+| Point | The paper | This study | Why different
+
+| Reference | | |
+| Float types | | |
+| Where it runs | | |
+|===
+
+== Not different
+
+* WHAT IS TAKEN FROM THE PAPER AS IT IS.
