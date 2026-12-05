@@ -25,6 +25,7 @@ object Reference {
     fun enrich(record: ResultRecord): ResultRecord = when (record.experiment) {
         E01WorkedExamples.id -> workedExample(record)
         E02MarginSweep.id -> marginSweep(record)
+        E04CompiledPath.ID -> compiledSweep(record)
         E03EdgeCases.id -> edgeCase(record)
         else -> record
     }
@@ -155,6 +156,61 @@ object Reference {
             added["notANumber$suffix"] = measured.any { it.isNaN() }
         }
         return record.copy(values = record.values + added)
+    }
+
+    // ---------------------------------------------------------------- E04
+
+    /** The relative error a correct computation stays within, per float type: a few rounding steps of the type. */
+    private val narrowTolerance = mapOf("fp32" to REPRODUCED, "fp16" to 4e-3, "bf16" to 3e-2)
+
+    /** [value] rounded to the float type: the number a correct computation in that type returns. */
+    fun roundTo(floatType: String, value: BigDecimal): Double {
+        val single = value.toFloat()
+        return when (floatType) {
+            "fp32" -> single.toDouble()
+            "fp16" -> java.lang.Float.float16ToFloat(java.lang.Float.floatToFloat16(single)).toDouble()
+            "bf16" -> {
+                // bf16 is the upper half of a float32: round to nearest, ties to even.
+                val bits = single.toRawBits()
+                Float.fromBits((bits + 0x7FFF + ((bits ushr 16) and 1)) and 0xFFFF.inv()).toDouble()
+            }
+            else -> error("No rounding for the float type '$floatType'")
+        }
+    }
+
+    /**
+     * The sweep on the compiled path, per float type: the same margins as [marginSweep], with the
+     * reference rounded to the float type of the record.
+     */
+    private fun compiledSweep(record: ResultRecord): ResultRecord {
+        val gaps = plainFloats(record, "gaps")
+        val measured = when (val value = record.values.getValue("measured")) {
+            is DoubleArray -> value
+            is List<*> -> DoubleArray(value.size) { (value[it] as? Number)?.toDouble() ?: (value[it] as String).toDouble() }
+            else -> error("${record.case}: no measured numbers")
+        }
+        val rows = gaps.map { g ->
+            val half = BigMath.exact(g).divide(BigDecimal(2))
+            listOf(half, half.negate(), half.negate())
+        }
+        val margins = rows.map { SoftmaxOracle.margin(it, 0).toDouble() }
+        val expected = rows.map { SoftmaxOracle.logSoftmax(it)[0] }
+        val inType = expected.map { roundTo(record.floatType, it) }
+        val tolerance = narrowTolerance.getValue(record.floatType)
+        fun firstMargin(condition: (Int) -> Boolean): Double? = expected.indices.firstOrNull(condition)?.let { margins[it] }
+        return record.copy(
+            values = record.values + mapOf(
+                "margins" to margins,
+                "expected" to expected.map { it.toDouble() },
+                "tolerance" to tolerance,
+                "collapseMargin" to firstMargin { measured[it] == 0.0 && inType[it] != 0.0 },
+                "firstInaccurateMargin" to firstMargin {
+                    inType[it] != 0.0 && BigDecimal(measured[it]).subtract(expected[it]).abs().divide(expected[it].abs(), division).toDouble() > tolerance
+                },
+                "underflowMargin" to firstMargin { inType[it] == 0.0 },
+                "notANumber" to measured.any { it.isNaN() },
+            ),
+        )
     }
 
     // ---------------------------------------------------------------- E03

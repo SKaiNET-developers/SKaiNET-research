@@ -42,6 +42,7 @@ class Tables(private val study: Path, private val resultSet: String, private val
         write("e01-targets", "results/E01/$resultSet/*/fp32/records.jsonl", workedExamplesByTarget())
         write("e02-cliffs", "results/E02/$resultSet/*/fp32/records.jsonl", cliffs())
         write("e03-edge-cases", "results/E03/$resultSet/*/fp32/records.jsonl", edgeCases())
+        write("e04-compiled", "results/E04/$resultSet/${E04CompiledPath.TARGET}/*/records.jsonl", compiled())
         return written
     }
 
@@ -110,6 +111,21 @@ class Tables(private val study: Path, private val resultSet: String, private val
                 table.row(if (firstRow) name else "", target, margin("collapseMargin"), margin("firstInaccurateMargin"), margin("underflowMargin"))
                 firstRow = false
             }
+        }
+        return table
+    }
+
+    /** Where log-softmax is lost on the compiled path, per float type. */
+    private fun compiled(): LatexTable? {
+        val directory = study.resolve("results").resolve(E04CompiledPath.ID).resolve(resultSet).resolve(E04CompiledPath.TARGET)
+        if (!directory.isDirectory()) return null
+        val table = LatexTable(listOf("Float type", "Exactly zero from", "Inaccurate from", "Zero is right from"), alignment = "lrrr")
+        for (floatType in listOf("bf16", "fp16", "fp32")) {
+            val file = directory.resolve(floatType).resolve("records.jsonl")
+            if (!Files.exists(file)) continue
+            val record = Files.readAllLines(file).filter { it.isNotBlank() }.map(JsonReader::record).first { it.case == "log_softmax_largest_entry" }
+            fun margin(field: String): Any? = (record.values[field] as? Number)?.toDouble()
+            table.row(floatType, margin("collapseMargin"), margin("firstInaccurateMargin"), margin("underflowMargin"))
         }
         return table
     }

@@ -36,7 +36,7 @@ link:experiments/README.adoc[experiments] lists the experiments.
 
 Measuring. Three unit-level experiments run on four targets (JVM, macosArm64, wasmJs, JS) with
 the released SKaiNET 0.67.0, which has both defects: `E01` the worked examples, `E02` a sweep of
-the margin, `E03` edge cases. The numbers with the fix need the first release that contains it.
+the margin, `E03` edge cases. `E04` runs the sweep through StableHLO and IREE in fp32, fp16 and bf16. The numbers with the fix need the first release that contains it.
 The training experiments are not started.
 
 == Run
@@ -46,6 +46,7 @@ The training experiments are not started.
 ./gradlew :studies:2026-barron-softmax-fix:run                    # every experiment on the JVM
 ./gradlew :studies:2026-barron-softmax-fix:run --args="E01"       # one experiment
 ./gradlew :studies:2026-barron-softmax-fix:collect                # the other targets of this machine
+./gradlew :studies:2026-barron-softmax-fix:run --args="E04"       # through IREE; see experiments/E04-compiled-path.adoc
 ./gradlew :studies:2026-barron-softmax-fix:run -PskainetVersion=<version>   # another SKaiNET release
 make -C studies/2026-barron-softmax-fix/papers/reproduction        # the report
 ----

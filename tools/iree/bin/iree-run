@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Runs the IREE compiler image with the current directory mounted at /work.
+#
+#   iree-run compiler <subcommand…>      # runs skainet/iree-compiler:<version>
+#
+# Builds the image from this directory if the tag is missing.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=/dev/null
+source "$HERE/versions.env"
+REGISTRY="${REGISTRY:-skainet}"
+
+ROLE="${1:?usage: iree-run compiler <subcommand…>}"
+shift
+
+case "$ROLE" in
+  compiler) IMAGE="$REGISTRY/iree-compiler:$IREE_VERSION" ;;
+  *) echo "unknown role '$ROLE' (compiler)"; exit 2 ;;
+esac
+
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  echo "==> $IMAGE missing — building via make compiler" >&2
+  make -C "$HERE" compiler >&2
+fi
+
+# Run as the invoking user: otherwise every output is owned by root.
+exec docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work "$IMAGE" "$@"

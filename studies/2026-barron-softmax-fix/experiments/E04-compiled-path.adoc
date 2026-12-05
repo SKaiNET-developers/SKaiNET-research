@@ -1,0 +1,45 @@
+= E04: the compiled path
+
+Source: `kotlin/src/jvmMain/kotlin/sk/ainet/research/barron2026/E04CompiledPath.kt`.
+
+== What
+
+The rows of link:E02-margin-sweep.adoc[E02], `(g/2, -g/2, -g/2)` for `g` = 1, 1.5, ..., 100.
+`logSoftmax` over the classes is traced, exported to StableHLO by SKaiNET, compiled by IREE for
+the CPU (`llvm-cpu`) and run on the logits, once per float type: fp32, fp16 and bf16. The record
+holds the largest entry of every row.
+
+== Why through IREE
+
+The compiled module computes in the float type of its tensors from end to end and rounds after
+every operation, as JAX does in the paper. The CPU backend of SKaiNET computes a narrow float in
+FP32 and rounds once at the end, so it cannot show the cliff of a narrow type. The compiled path
+is the only place in the SKaiNET ecosystem where the bf16 claim of the paper can be measured.
+
+SKaiNET 0.67.0 exports log-softmax as `(z - z_max) - log(sum of exp(z - z_max))`, which is the
+standard form the paper describes.
+
+== What the runner adds
+
+As for E02, with the reference rounded to the float type of the record. The relative error that
+counts as accurate is a few rounding steps of the type: `1e-4` for fp32, `4e-3` for fp16, `3e-2`
+for bf16.
+
+== Run
+
+`./gradlew :studies:2026-barron-softmax-fix:run --args="E04"`. It needs Docker. IREE runs in the
+image of `tools/iree` of this repository (IREE 3.11.0, pinned in `tools/iree/versions.env`); the
+wrapper builds the image on the first run. Without Docker, `iree-compile` and `iree-run-module`
+on the `PATH` are used when they are there.
+
+It is not part of the experiments that run without an argument. CI runs it in a job of its own
+on Linux x64 and compares the three margins of every float type with the committed results,
+which were measured in the same image on arm64.
+
+IREE cannot write bf16 as a binary file; the bf16 values are read from its text output, which has
+six digits, more than bf16 holds.
+
+== Not yet
+
+The backward pass: SKaiNET does not export a gradient to StableHLO. Other IREE backends
+(`vulkan-spirv`) and other processors (arm64).
