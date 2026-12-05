@@ -18,8 +18,8 @@ logits is not zero, and the gradient of a student $10^{-7}$ away is wrong in eve
   \label{tab:e01}
 \end{table}
 
-WebAssembly and the native binary on macOS give the same bits for every value of this
-experiment. The JavaScript target gives different ones; Section~\ref{sec:beyond} comes back to this.
+WebAssembly, the native binary on macOS and iOS in the simulator give the same bits for every
+value of this experiment. The JavaScript target gives different ones; Section~\ref{sec:beyond} comes back to this.
 
 \subsection{Where the gradient is lost (E02)}
 
@@ -52,7 +52,8 @@ the logits.} They are exactly zero from $15.3$. \skainet{} 0.67.0 computes log-s
 $z_k - (z_{\max} + \log \sum_j e^{z_j - z_{\max}})$. The small logarithm is added to
 $z_{\max}$ before it is subtracted, so it is lost at the rounding of $z_{\max}$, here $g/2 = 8$,
 and not at the rounding of $1$. The margin at which this happens grows with the largest logit; a
-form that subtracts $z_{\max}$ first does not have that dependence.
+form that subtracts $z_{\max}$ first does not have that dependence. Section~\ref{sec:beyond}
+measures this with an offset on the logits (E13).
 
 \paragraph{The values are inaccurate long before they are zero.} The relative error of the
 largest entry of log-softmax, and of the gradient at the target, exceeds $10^{-4}$ from a margin
@@ -70,7 +71,7 @@ an earlier listing of its fixed form returned a gradient that is not a number th
 
 \begin{table}[ht]
   \centering
-  \footnotesize\setlength{\tabcolsep}{4pt}
+  \scriptsize\setlength{\tabcolsep}{3pt}
   \generated{e03-edge-cases-skainet-0.67.0}
   \caption{Edge cases with \skainet{} 0.67.0 in FP32: the defect of each case per target.}
   \label{tab:e03}

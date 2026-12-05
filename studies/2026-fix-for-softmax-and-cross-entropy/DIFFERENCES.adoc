@@ -31,7 +31,7 @@ that contains it.
 | Shift by the largest logit, found with an arg-max; set that entry to exactly 0; subtract `log1p` of the sum of the exponentials of the others.
 | The same form in the Kotlin kernel and in the C kernel. In the C kernel the largest entry is stored separately as `-log1p(...)`.
 | The C kernel is compiled with `-ffast-math`, which rewrote `(x - max) - log1p(s)` into the form that is exactly zero again.
-| No (needs the release). The rewrite by the compiler was seen once, in a test of SKaiNET.
+| The rewrite by the compiler: yes, E14, in C without SKaiNET. The kernel of SKaiNET itself: no (needs the release).
 
 | Log-softmax, StableHLO
 | Not covered.
@@ -98,7 +98,7 @@ that contains it.
 
 | Where it runs
 | One stack.
-| Four targets from one source (JVM, native, WebAssembly, JavaScript) and the compiled path (StableHLO, IREE).
+| Five targets from one source (JVM, native on macOS, the iOS simulator, WebAssembly, JavaScript), the compiled path (StableHLO, IREE), and a C compiler with several sets of options.
 | It is what a multiplatform framework adds, and the targets do not agree: see `NOTES.adoc`.
 
 | What counts as the defect

@@ -52,7 +52,19 @@ Measured by E01, E02 and E03 with SKaiNET 0.67.0, FP32.
   The gradient of the cross-entropy at the target is `-5.96e-8` at the first worked example
   (reference `-3.046e-8`) and zero from 17.8.
 * *Targets otherwise agree.* JVM and wasmJs: every bit of every measured value. macosArm64: two
-  values of the sweep (`softmax_gradient`) differ by one rounding step.
+  values of the sweep (`softmax_gradient`) differ by one rounding step. The iOS simulator
+  (arm64) agrees with macosArm64 in every bit.
+* *The size of the logits (E13).* With an offset `c` on every logit the cliff of log-softmax on
+  the CPU backend falls from 15.3 (`c = 0`) to 9.8 (`c = 1024`); on JS from 34.3 to 29.8. The
+  compiled module stays at 16.3. So the explanation from the code holds, and the cliff of a
+  "standard" implementation depends on which of two orders of subtraction it uses.
+* *The compiler (E14).* Apple clang 21, arm64. Without fast-math, at any optimisation level:
+  standard forms at 15.3 and 16.3, both fixed forms never zero. With `-ffast-math`, or with
+  `-fassociative-math -fno-signed-zeros -fno-trapping-math` alone: the form of the paper moves
+  from 16.3 to 15.3 and is then the add-first form in every bit, and the fixed form written as
+  `(x - max) - log1p(s)` is zero from 15.3 (the same margin; its other values are not those of the
+  standard form). Storing the largest entry by itself survives, with the bits of the fixed form
+  at `-O0`.
 * *Minus infinity.* `CrossEntropyLoss` returns not-a-number for the loss and for every entry of
   the gradient as soon as one logit is `-inf`, also when that class is not the target.
   `logSoftmax` itself is right. The loss multiplies log-softmax by a one-hot selector, and

@@ -11,5 +11,5 @@ paper:
 skainet:
   before: null           # a version without a change that the study led to, when there is one
   after: "VERSION"       # the released version the results are measured with
-targets: [jvm, js, wasmJs, macosArm64, linuxX64]
+targets: [jvm, js, wasmJs, macosArm64, iosSimulatorArm64, linuxX64]
 status: bootstrap        # bootstrap | measuring | writing | submitted

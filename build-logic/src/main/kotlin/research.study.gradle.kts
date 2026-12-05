@@ -83,7 +83,7 @@ tasks.register<JavaExec>("run") {
 }
 
 // The test tasks of the targets other than the JVM that this machine can run.
-val otherTargetTests = setOf("jsNodeTest", "wasmJsNodeTest", "macosArm64Test", "linuxX64Test")
+val otherTargetTests = setOf("jsNodeTest", "wasmJsNodeTest", "macosArm64Test", "iosSimulatorArm64Test", "linuxX64Test")
 
 // ./gradlew :studies:<study>:collect
 tasks.register<JavaExec>("collect") {
