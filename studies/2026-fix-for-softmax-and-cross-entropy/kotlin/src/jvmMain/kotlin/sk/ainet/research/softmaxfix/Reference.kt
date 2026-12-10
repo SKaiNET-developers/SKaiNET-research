@@ -187,6 +187,8 @@ object Reference {
      * reference rounded to the float type of the record.
      */
     private fun compiledSweep(record: ResultRecord): ResultRecord {
+        // A module the compiler refused has nothing to compare: its record holds the errors.
+        if (record.values.containsKey("compilerErrors")) return record
         val gaps = plainFloats(record, "gaps")
         val measured = when (val value = record.values.getValue("measured")) {
             is DoubleArray -> value

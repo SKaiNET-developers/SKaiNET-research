@@ -77,4 +77,56 @@ an earlier listing of its fixed form returned a gradient that is not a number th
   \label{tab:e03}
 \end{table}
 
-\emph{The values with the fix, and all other experiments: \notmeasured.}
+\subsection{With the fix (\skainet{} 0.68.0)}
+\label{sec:after}
+
+\skainet{} 0.68.0 is the first release with the fixed forms of Section~\ref{sec:reimplementation}.
+E01, E02, E03 and E13 were run again with it, unchanged, on the same five targets.
+
+\paragraph{The worked example.} For the logits $(9, -9, -9)$ with target $0$, log-softmax, the
+loss and the gradient at the target are no longer zero; each is within a relative error of
+$3.1 \cdot 10^{-8}$ of the reference on every target (Table~\ref{tab:e01after}). The second worked
+example is unchanged in kind: the loss that takes probabilities still has a gradient that is not
+zero at equal logits. That is intended. \skainet{} leaves this loss as it is and puts the fix in a
+loss that takes the teacher's logits, which E01 does not call yet.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \generated{e01-worked-examples-skainet-0.68.0}
+  \caption{Table~\ref{tab:e01} with \skainet{} 0.68.0 (after the fix), JVM, FP32.}
+  \label{tab:e01after}
+\end{table}
+
+\paragraph{The sweep.} No quantity of E02 is exactly zero anywhere in the sweep, on any target
+(Table~\ref{tab:e02after}). Each is within $10^{-4}$ of the reference up to a margin of $94.3$.
+From there the reference is a subnormal float32, about $10^{-41}$, with fewer than four
+significant digits: what is lost is the precision of the float type, not the gradient. The
+paper puts the end of the fixed forms at exponent underflow, a margin of about $88$; on the CPU
+backend subnormals carry them a little further.
+
+\begin{table}[ht]
+  \centering
+  \footnotesize\setlength{\tabcolsep}{4pt}
+  \generated{e02-cliffs-skainet-0.68.0}
+  \caption{Table~\ref{tab:e02} with \skainet{} 0.68.0 (after the fix). A dash: never in the sweep
+    (margins up to $99.3$).}
+  \label{tab:e02after}
+\end{table}
+
+\paragraph{The edge cases.} Equal largest logits are still computed correctly, and the case with
+the classes on dimension $0$ follows the fix. A logit of $-\infty$ still makes the loss and its
+gradient not a number on every target (Table~\ref{tab:e03after}): 0.68.0 still selects the target
+with a one-hot product. The loss now picks the entry of the target instead, and the tape no
+longer forms its zeros as $x \cdot 0$; both changes were merged after 0.68.0
+(\skainet{} pull request 1663) and are measured with the next release.
+
+\begin{table}[ht]
+  \centering
+  \scriptsize\setlength{\tabcolsep}{3pt}
+  \generated{e03-edge-cases-skainet-0.68.0}
+  \caption{Table~\ref{tab:e03} with \skainet{} 0.68.0.}
+  \label{tab:e03after}
+\end{table}
+
+\emph{The training experiments: \notmeasured.}

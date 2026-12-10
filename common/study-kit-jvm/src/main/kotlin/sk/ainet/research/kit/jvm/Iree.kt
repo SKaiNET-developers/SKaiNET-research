@@ -70,13 +70,33 @@ public class Iree(private val workDirectory: Path, private val launcher: Launche
      * Writes [mlir] as `<name>.mlir` and compiles it for the CPU of the container (`llvm-cpu`).
      * Returns the file name of the compiled module, relative to the work directory.
      */
-    public fun compile(name: String, mlir: String, backend: String = "llvm-cpu"): String {
+    public fun compile(name: String, mlir: String, backend: String = "llvm-cpu"): String =
+        when (val compilation = tryCompile(name, mlir, backend)) {
+            is Compilation.Compiled -> compilation.module
+            is Compilation.Refused -> error("IREE could not compile $name:\n${compilation.errors.joinToString("\n")}\n${compilation.log.takeLast(3000)}")
+        }
+
+    /** What `iree-compile` made of a module. */
+    public sealed interface Compilation {
+        /** The file name of the compiled module, relative to the work directory. */
+        public data class Compiled(val module: String) : Compilation
+
+        /**
+         * The compiler refused the module. [errors] are its lines with `error:`, the first one the
+         * most specific; [log] is everything it wrote, which can end in a long dump of the module.
+         */
+        public data class Refused(val errors: List<String>, val log: String) : Compilation
+    }
+
+    /** As [compile], but a module the compiler refuses is a result, not an exception. */
+    public fun tryCompile(name: String, mlir: String, backend: String = "llvm-cpu"): Compilation {
         Files.writeString(workDirectory.resolve("$name.mlir"), mlir)
         val result = run(
             launcher.compile(listOf("--iree-input-type=stablehlo", "--iree-hal-target-backends=$backend", "$name.mlir", "-o", "$name.vmfb")),
         )
-        check(result.exit == 0) { "IREE could not compile $name:\n${result.error.takeLast(3000)}" }
-        return "$name.vmfb"
+        if (result.exit == 0) return Compilation.Compiled("$name.vmfb")
+        val errors = result.error.lines().map { it.trim() }.filter { "error:" in it }.distinct()
+        return Compilation.Refused(errors, result.error)
     }
 
     /**

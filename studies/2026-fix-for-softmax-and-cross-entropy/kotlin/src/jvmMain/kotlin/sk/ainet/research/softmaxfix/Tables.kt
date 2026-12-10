@@ -31,6 +31,19 @@ class Tables(private val study: Path, private val resultSet: String, private val
         else -> target
     }
 
+    /**
+     * The compiled-path directories of E04 in this result set, one per processor architecture,
+     * keyed by the architecture.
+     */
+    private fun compiledTargets(): Map<String, Path> {
+        val directory = study.resolve("results").resolve(E04CompiledPath.ID).resolve(resultSet)
+        if (!directory.isDirectory()) return emptyMap()
+        return directory.listDirectoryEntries()
+            .filter { it.isDirectory() && it.name.startsWith(E04CompiledPath.TARGET_PREFIX) }
+            .sortedBy { it.name }
+            .associateBy { it.name.removePrefix(E04CompiledPath.TARGET_PREFIX) }
+    }
+
     private fun records(experiment: String): Map<String, List<ResultRecord>> {
         val directory = study.resolve("results").resolve(experiment).resolve(resultSet)
         if (!directory.isDirectory()) return emptyMap()
@@ -53,7 +66,7 @@ class Tables(private val study: Path, private val resultSet: String, private val
         write("e01-targets", "results/E01/$resultSet/*/fp32/records.jsonl", workedExamplesByTarget())
         write("e02-cliffs", "results/E02/$resultSet/*/fp32/records.jsonl", cliffs())
         write("e03-edge-cases", "results/E03/$resultSet/*/fp32/records.jsonl", edgeCases())
-        write("e04-compiled", "results/E04/$resultSet/${E04CompiledPath.TARGET}/*/records.jsonl", compiled())
+        write("e04-compiled", "results/E04/$resultSet/${E04CompiledPath.TARGET_PREFIX}*/*/records.jsonl", compiled())
         write("e14-compiler", "results/E14/$resultSet/c-*/fp32/records.jsonl", compiler())
         write("e13-logit-size", "results/E13/$resultSet/*/fp32/records.jsonl and results/E04 (compiled)", logitSize())
         return written
@@ -134,15 +147,17 @@ class Tables(private val study: Path, private val resultSet: String, private val
      */
     private fun logitSize(): LatexTable? {
         val byTarget = records(E13LogitSize.id).mapValues { (_, records) -> records.first { it.case == "log_softmax_largest_entry" } }.toMutableMap()
-        val compiledFile = study.resolve("results").resolve(E04CompiledPath.ID).resolve(resultSet).resolve(E04CompiledPath.TARGET).resolve("fp32").resolve("records.jsonl")
-        val compiled = if (Files.exists(compiledFile)) {
-            Files.readAllLines(compiledFile).filter { it.isNotBlank() }.map(JsonReader::record).firstOrNull { it.case == "log_softmax_largest_entry_by_logit_size" }
-        } else null
+        val compiled = compiledTargets().mapNotNull { (architecture, directory) ->
+            val file = directory.resolve("fp32").resolve("records.jsonl")
+            if (!Files.exists(file)) return@mapNotNull null
+            Files.readAllLines(file).filter { it.isNotBlank() }.map(JsonReader::record)
+                .firstOrNull { it.case == "log_softmax_largest_entry_by_logit_size" }?.let { architecture to it }
+        }
         if (byTarget.isEmpty()) return null
         // Targets with the same margins share a column.
         fun margins(record: ResultRecord): List<Double?> = (record.values.getValue("collapseMargins") as List<*>).map { (it as? Number)?.toDouble() }
         val columns = byTarget.entries.groupBy({ margins(it.value) }, { it.key }).map { (values, targets) -> targets.joinToString(", ", transform = ::shown) to values }.toMutableList()
-        if (compiled != null) columns += "IREE" to margins(compiled)
+        for ((architecture, record) in compiled) columns += (if (compiled.size == 1) "IREE" else "IREE, $architecture") to margins(record)
         val offsets = (byTarget.values.first().values.getValue("offsetValues") as List<*>).map { (it as Number).toDouble() }
         val largest = (byTarget.values.first().values.getValue("largestMargin") as Number).toDouble()
         val table = LatexTable(listOf("Offset") + columns.map { it.first }, alignment = "r" + "r".repeat(columns.size))
@@ -192,17 +207,29 @@ class Tables(private val study: Path, private val resultSet: String, private val
         return table
     }
 
-    /** Where log-softmax is lost on the compiled path, per float type. */
+    /**
+     * Where log-softmax is lost on the compiled path, per processor architecture and float type. A
+     * module the compiler refused is a row of its own.
+     */
     private fun compiled(): LatexTable? {
-        val directory = study.resolve("results").resolve(E04CompiledPath.ID).resolve(resultSet).resolve(E04CompiledPath.TARGET)
-        if (!directory.isDirectory()) return null
-        val table = LatexTable(listOf("Float type", "Exactly zero from", "Inaccurate from", "Zero is right from"), alignment = "lrrr")
-        for (floatType in listOf("bf16", "fp16", "fp32")) {
-            val file = directory.resolve(floatType).resolve("records.jsonl")
-            if (!Files.exists(file)) continue
-            val record = Files.readAllLines(file).filter { it.isNotBlank() }.map(JsonReader::record).first { it.case == "log_softmax_largest_entry" }
-            fun margin(field: String): Any? = (record.values[field] as? Number)?.toDouble()
-            table.row(floatType, margin("collapseMargin"), margin("firstInaccurateMargin"), margin("underflowMargin"))
+        val targets = compiledTargets()
+        if (targets.isEmpty()) return null
+        val table = LatexTable(listOf("Processor", "Float type", "Exactly zero from", "Inaccurate from", "Zero is right from"), alignment = "llrrr")
+        for ((architecture, directory) in targets) {
+            var firstRow = true
+            for (floatType in listOf("bf16", "fp16", "fp32")) {
+                val file = directory.resolve(floatType).resolve("records.jsonl")
+                if (!Files.exists(file)) continue
+                val record = Files.readAllLines(file).filter { it.isNotBlank() }.map(JsonReader::record).first { it.case == "log_softmax_largest_entry" }
+                val processor = if (firstRow) LatexTable.Tex("\\code{${architecture.replace("_", "\\_")}}") else ""
+                firstRow = false
+                if (record.values.containsKey("compilerErrors")) {
+                    table.row(processor, floatType, "does not compile", "", "")
+                    continue
+                }
+                fun margin(field: String): Any? = (record.values[field] as? Number)?.toDouble()
+                table.row(processor, floatType, margin("collapseMargin"), margin("firstInaccurateMargin"), margin("underflowMargin"))
+            }
         }
         return table
     }

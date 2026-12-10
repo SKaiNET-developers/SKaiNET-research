@@ -1,14 +1,14 @@
 \section{Scope of the reproduction}
 
 The claims of the paper, and the hypotheses of this study that go beyond it, are listed with
-their state in \code{CLAIMS.adoc} of the study. This draft covers six experiments. E01 to E03 and E13 are in FP32 with the released \skainet{} 0.67.0, which predates
-the fix, on five targets: the JVM, a native binary on macOS (arm64), iOS in the simulator, WebAssembly and JavaScript.
+their state in \code{CLAIMS.adoc} of the study. This draft covers six experiments. E01 to E03 and E13 are in FP32, each with two releases of
+\skainet{}: 0.67.0, which predates the fix, and 0.68.0, the first release with it. They run on five targets: the JVM, a native binary on macOS (arm64), iOS in the simulator, WebAssembly and JavaScript.
 
 \begin{description}
   \item[E01] The two worked examples of the paper (its Sections 2 and 3).
   \item[E02] A sweep of the margin from $0.3$ to $99.3$: where the gradient at the target is lost.
   \item[E03] Edge cases: equal largest logits, logits of $-\infty$, another class dimension.
-  \item[E04] The sweep of E02 for log-softmax through StableHLO and IREE, in fp32, fp16 and bf16.
+  \item[E04] The sweep of E02 for log-softmax through StableHLO and IREE, in fp32, fp16 and bf16, with both releases.
   \item[E13] The sweep with an offset on every logit: the cliff against the size of the logits.
   \item[E14] Four forms of log-softmax in C under a compiler, with and without fast-math.
 \end{description}

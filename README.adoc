@@ -15,7 +15,7 @@ and as a native binary, and the compiled path through StableHLO and IREE.
 
 | link:studies/2026-fix-for-softmax-and-cross-entropy/README.adoc[2026-fix-for-softmax-and-cross-entropy]
 | Barron, Gnanapragasam, Tschannen (2026). _A Fix for Softmax and Cross-Entropy_. https://arxiv.org/abs/2610.31642[arXiv:2610.31642]
-| 0.67.0
+| 0.67.0, 0.68.0
 | measuring
 |===
 
