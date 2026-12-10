@@ -71,17 +71,30 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace :studies:2026-fix-for-softmax-and-cross-entropy:run --args="E14"
 
       # The committed results were measured on another machine. The values may differ in a last
-      # digit; the margins at which a quantity is lost may not.
+      # digit; the margins at which a quantity is lost, and whether the compiler accepts the
+      # module, may not. IREE compiles for the processor it runs on, so the results of this run
+      # are compared with the committed ones of the same architecture; for an architecture with
+      # no committed results the run is only uploaded.
       - name: Compare the margins with the committed results
         run: |
+          arch="$(uname -m)"
+          [ "$arch" = arm64 ] && arch=aarch64
           status=0
-          for file in studies/2026-fix-for-softmax-and-cross-entropy/results/E04/*/iree-llvm-cpu/*/records.jsonl; do
-            fields='[.collapseMargin, .firstInaccurateMargin, .underflowMargin, .collapseMargins]'
+          found=0
+          for file in studies/2026-fix-for-softmax-and-cross-entropy/results/E04/*/iree-llvm-cpu-"$arch"/*/records.jsonl; do
+            [ -e "$file" ] || continue
+            if ! git cat-file -e "HEAD:$file" 2>/dev/null; then
+              echo "$file: not committed; this run is in the artifact"
+              continue
+            fi
+            found=1
+            fields='[.collapseMargin, .firstInaccurateMargin, .underflowMargin, .collapseMargins, .compilerErrors]'
             new="$(jq -c "$fields" "$file")"
             old="$(git show "HEAD:$file" | jq -c "$fields")"
             echo "$file: committed $old, this run $new"
             [ "$new" = "$old" ] || status=1
           done
+          [ "$found" = 1 ] || echo "No committed results for $arch: nothing to compare"
           exit $status
 
       - name: Upload the results of this run

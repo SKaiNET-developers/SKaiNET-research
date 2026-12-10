@@ -51,7 +51,21 @@ class E04CompiledPath(private val workDirectory: Path) : Experiment {
         val logits = E02MarginSweep.logits()
         return floatTypes.map<FloatType<*>, ResultRecord> { type ->
             val function = "e04_log_softmax_${type.name}"
-            val module = iree.compile(function, export(type.dtype, function, rows, classes, logits))
+            val module = when (val compilation = iree.tryCompile(function, export(type.dtype, function, rows, classes, logits))) {
+                is Iree.Compilation.Compiled -> compilation.module
+                // That the compiler refuses the module on this processor is the result.
+                is Iree.Compilation.Refused -> return@map ResultRecord(
+                    experiment = id,
+                    case = "log_softmax_largest_entry",
+                    target = TARGET,
+                    floatType = type.name,
+                    values = mapOf(
+                        "gaps" to E02MarginSweep.gaps,
+                        "compilerErrors" to compilation.errors,
+                        "ireeVersion" to iree.version,
+                    ),
+                )
+            }
             val output = iree.run(module, function, "${rows}x${classes}x${type.element}=" + logits.joinToString(",") { plain(it) })
             check(output.size == rows * classes) { "$function returned ${output.size} values, expected ${rows * classes}" }
             ResultRecord(
@@ -111,7 +125,21 @@ class E04CompiledPath(private val workDirectory: Path) : Experiment {
     companion object {
         const val ID: String = "E04"
 
-        /** The target name of a record: IREE with its CPU backend. */
-        const val TARGET: String = "iree-llvm-cpu"
+        /** The target names of this experiment start with this: IREE with its CPU backend. */
+        const val TARGET_PREFIX: String = "iree-llvm-cpu-"
+
+        /**
+         * The target name of a record: IREE with its CPU backend, for the processor of this machine.
+         * IREE compiles for the processor it runs on, also in its container, and the same module
+         * can compile on one processor and not on another.
+         */
+        val TARGET: String = TARGET_PREFIX + architecture(System.getProperty("os.arch"))
+
+        /** The name of a processor architecture as LLVM writes it: `aarch64`, `x86_64`. */
+        fun architecture(osArch: String): String = when (osArch.lowercase()) {
+            "aarch64", "arm64" -> "aarch64"
+            "amd64", "x86_64", "x86-64" -> "x86_64"
+            else -> osArch.lowercase()
+        }
     }
 }
