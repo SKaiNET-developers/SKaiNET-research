@@ -9,6 +9,11 @@ The rows of link:E02-margin-sweep.adoc[E02], `(g/2, -g/2, -g/2)` for `g` = 1, 1.
 the CPU (`llvm-cpu`) and run on the logits, once per float type: fp32, fp16 and bf16. The record
 holds the largest entry of every row.
 
+IREE compiles for the processor it runs on, also inside its container, so the target of a record
+names the processor: `iree-llvm-cpu-aarch64`, `iree-llvm-cpu-x86_64`. A module the compiler
+refuses on that processor is a result too: its record holds the compiler's `error:` lines
+(`compilerErrors`) and no values.
+
 == Why through IREE
 
 The compiled module computes in the float type of its tensors from end to end and rounds after
@@ -35,8 +40,9 @@ wrapper builds the image on the first run. Without Docker, `iree-compile` and `i
 on the `PATH` are used when they are there.
 
 It is not part of the experiments that run without an argument. CI runs it in a job of its own
-on Linux x64 and compares the three margins of every float type with the committed results,
-which were measured in the same image on arm64.
+on Linux x86_64 and compares the margins of every float type, and the compiler errors, with the
+committed results of the same processor. The results of the CI run are in its artifact
+`compiled-path-results`.
 
 IREE cannot write bf16 as a binary file; the bf16 values are read from its text output, which has
 six digits, more than bf16 holds.
@@ -44,4 +50,4 @@ six digits, more than bf16 holds.
 == Not yet
 
 The backward pass: SKaiNET does not export a gradient to StableHLO. Other IREE backends
-(`vulkan-spirv`) and other processors (arm64).
+(`vulkan-spirv`).

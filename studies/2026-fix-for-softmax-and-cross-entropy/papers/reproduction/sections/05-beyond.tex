@@ -74,7 +74,7 @@ depending on whether it is run or compiled.
 
 Release 0.68.0 exports log-softmax in the fixed form without an arg-max: it counts the $n$
 entries equal to $z_{\max}$ and subtracts $\log n + \operatorname{log1p}(s/n)$
-(Section~\ref{sec:reimplementation}). Through the same path (Table~\ref{tab:e04after}), fp32 and
+(Section~\ref{sec:reimplementation}). Through the same path on arm64 (Table~\ref{tab:e04after}), fp32 and
 bf16 are exactly zero only from a margin of $86.8$, where the exponentials fall below the smallest
 normal float32 and the module returns zero for them; the paper puts the end of the fixed forms at
 exponent underflow, a margin of about $88$, and bf16 has the exponent range of fp32. Both are
@@ -86,13 +86,37 @@ fp16 values are inaccurate from $11.8$, where they are subnormal.
   \centering
   \small
   \generated{e04-compiled-skainet-0.68.0}
-  \caption{Table~\ref{tab:e04} with \skainet{} 0.68.0, which exports the fixed form.}
+  \caption{Table~\ref{tab:e04} with \skainet{} 0.68.0, which exports the fixed form, on two
+    processors. \code{aarch64}: an Apple M4 Pro, IREE in its container; \code{x86\_64}: an AMD EPYC
+    7763 of the CI, the same container image.}
   \label{tab:e04after}
 \end{table}
 
-So the fixed form survives the compiler of IREE in all three float types, as far as a forward
-pass shows it. Only the forward pass is measured: \skainet{} does not export a backward pass to
-StableHLO.
+The same module, compiled by the same IREE in the same container image, behaves differently on
+x86\_64, because IREE compiles for the processor it runs on:
+
+\begin{itemize}
+  \item \emph{fp32} gives the same value at every margin on both processors.
+  \item \emph{bf16} does not compile. To count the entries at the maximum, the export turns a
+    mask of booleans into bf16 numbers with a \code{convert}; for x86\_64, IREE 3.11.0 lowers that
+    conversion to a call of the runtime function \code{\_\_truncsfbf2}, which its linker cannot
+    resolve (\code{undefined symbol}). On arm64 the conversion is done inline. The module of
+    0.67.0 has no such conversion and compiles on both. An export that writes the mask as a
+    \code{select} of $1$ and $0$ compiles on both and gives the same bits on arm64 (\skainet{} pull
+    request 1664, not yet released).
+  \item \emph{fp16} is exactly zero from a margin of $9.3$, not $16.8$: from the first margin at
+    which the exponentials of the smaller logits fall below the smallest normal fp16 number,
+    $6.1 \cdot 10^{-5}$. On arm64 they are kept as subnormal numbers; on x86\_64, which has no
+    fp16 arithmetic of its own, they become zero, and with them the sum, the logarithm and the
+    result.
+\end{itemize}
+
+So the fixed form survives the compiler of IREE in fp32 on both processors and in all three
+float types on arm64. On x86\_64 the fixed form of fp16 is lost to the flushing of subnormals,
+$7.5$ units of margin before the arithmetic of the type would lose it, and the bf16 module of
+0.68.0 is not compiled at all. Neither has to do with the fix; both are properties of one
+compiler on one processor, of the kind E14 below finds for a C compiler. Only
+the forward pass is measured: \skainet{} does not export a backward pass to StableHLO.
 
 \subsection{The cliff depends on the size of the logits (E13)}
 
@@ -123,7 +147,7 @@ the logits. With that order, a classifier whose logits have drifted to a few hun
 margin of $11$, not $16.6$.
 
 With 0.68.0 the dependence is gone. Neither the CPU backend, on any of the five targets, nor the
-compiled module is exactly zero for any offset within the sweep, margins up to $39.3$
+compiled module, on either processor, is exactly zero for any offset within the sweep, margins up to $39.3$
 (Table~\ref{tab:e13after}).
 
 \begin{table}[ht]

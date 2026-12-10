@@ -2,7 +2,8 @@
 
 This draft measures two releases of \skainet: 0.67.0 before the fix and 0.68.0 with it. The fix
 for a logit of $-\infty$ and the loss that takes the teacher's logits are not measured yet. Only
-the forward pass is measured on the compiled path. No training experiment of
+the forward pass is measured on the compiled path, and the compiled path on x86\_64 only with
+0.68.0, in CI. No training experiment of
 the paper has been repeated yet. The sweeps have three classes and a step of $0.5$ in the margin. The compiler experiment has one
 compiler on one processor in this draft. iOS is measured in the simulator, not on a device. \skainet{} has no
 float64 computation, so the fp64 results of the paper cannot be repeated in it as it is. The

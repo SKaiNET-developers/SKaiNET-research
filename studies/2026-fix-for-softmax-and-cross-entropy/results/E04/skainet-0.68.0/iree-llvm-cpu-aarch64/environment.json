@@ -1,1 +1,1 @@
-{"versions":{"iree":"3.11.0","skainet":"0.68.0"},"commit":"0f2e47258407612573095c3096a00511da83a10b","uncommittedChanges":true,"os":"Mac OS X","osVersion":"27.0.1","architecture":"aarch64","processor":"Apple M4 Pro","processors":14,"javaVersion":"21.0.10","javaVendor":"Homebrew"}
+{"versions":{"iree":"3.11.0","skainet":"0.68.0"},"commit":"6570eeec016b8df02305ed7efbd1fa90199f8b2c","uncommittedChanges":true,"os":"Mac OS X","osVersion":"27.0.1","architecture":"aarch64","processor":"Apple M4 Pro","processors":14,"javaVersion":"21.0.10","javaVendor":"Homebrew"}
