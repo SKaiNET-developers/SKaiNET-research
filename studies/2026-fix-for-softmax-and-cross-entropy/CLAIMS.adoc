@@ -16,7 +16,7 @@ tolerance when their experiment is written, before it runs.
 | Softmax collapse: for a margin above a cliff, `log_softmax` is exactly 0 at the largest logit, the cross-entropy is 0, and its gradient at the target is 0 while the others are not.
 | Sec. 2, Eq. 3-4, worked example `(9, -9, -9)`
 | E01
-| *Defect reproduced* with SKaiNET 0.67.0 on JVM, wasmJs and macosArm64: `[0, -18, -18]`, loss `0`, gradient `[0, 1.523e-8, 1.523e-8]`. On JS the same source gives other numbers (H4). The fix: not measured, no release yet.
+| *Defect reproduced* with SKaiNET 0.67.0 on JVM, wasmJs and macosArm64: `[0, -18, -18]`, loss `0`, gradient `[0, 1.523e-8, 1.523e-8]`. On JS the same source gives other numbers (H4). *Fix reproduced* with SKaiNET 0.68.0 on all five targets: log-softmax `[-3.046e-8, -18, -18]`, loss `3.046e-8`, gradient `[-3.046e-8, 1.523e-8, 1.523e-8]`, each within `1e-4` of the reference (largest relative error `3.0e-8`).
 
 | C2
 | The cliff is at a margin of about 5.5 in bf16, 16.6 in fp32 and 36.7 in fp64.
@@ -28,19 +28,19 @@ tolerance when their experiment is written, before it runs.
 | The fixed forms keep the gradient at the target down to exponent underflow (a margin of about 88 in fp32), and the gradients sum to zero.
 | Sec. 2, Eq. 5-7
 | E02
-| Not measured, no release with the fix yet. The sweep is in place and reaches a margin of 99.3; the reference is not zero anywhere in it.
+| *Reproduced* with SKaiNET 0.68.0. On the CPU backend (E02), on all five targets, log-softmax at the largest entry and the gradients at the target are never exactly zero in the sweep (margins up to 99.3); they are within `1e-4` of the reference up to a margin of 94.3, where the reference itself is a subnormal float32 (about `1e-41`) and has fewer digits. Through StableHLO and IREE (E04), log-softmax is exactly zero from a margin of 86.8 in fp32 and in bf16, where the exponentials fall below the smallest normal float32 (paper: about 88); accurate up to there in both. The zero sum of the gradients: checked by the unit tests of SKaiNET #1648, not by this study.
 
 | C4
 | Softmax cancellation: with the probabilities of a teacher as targets, the gradient is not zero when student and teacher logits are equal, and is wrong when they are close.
 | Sec. 3, Eq. 8, worked example `(2, 1, 0)`
 | E01
-| *Defect reproduced* with SKaiNET 0.67.0 on the JVM: `[5.96e-8, 1.49e-8, 7.45e-9]` at equal logits, where the reference is zero. The fix (`DistillationLoss`): not measured, no release yet.
+| *Defect reproduced* with SKaiNET 0.67.0 on the JVM: `[5.96e-8, 1.49e-8, 7.45e-9]` at equal logits, where the reference is zero. With SKaiNET 0.68.0 the loss that takes probabilities still shows it, as intended (H6): `[-1.49e-8, 9.43e-9, 5.44e-9]` at equal logits. The fix (`DistillationLoss`, in 0.68.0): not measured yet.
 
 | C5
 | The fixed soft-target form is exactly zero at equal logits and matches the float64 gradient near them.
 | Sec. 3, Eq. 9
 | E01, E03
-| Not measured, no release yet.
+| Not measured. `DistillationLoss` is in SKaiNET 0.68.0; E01 does not call it yet.
 
 | C6
 | With Adam and weight decay, standard cross-entropy shows loss spikes ("slingshots") at the fp32 cliff; the fixed form does not.
@@ -87,19 +87,19 @@ tolerance when their experiment is written, before it runs.
 
 == Beyond the paper
 
-Hypotheses of this study. None is a result yet.
+Hypotheses of this study, with what is measured so far.
 
 [cols="1,6,1,3",options="header"]
 |===
 | # | Hypothesis | Experiment | Status
 
-| H1 | Both defects are properties of the arithmetic, and show in a stack that shares no code with JAX. | E01 | Supported by E01 on SKaiNET 0.67.0.
+| H1 | Both defects are properties of the arithmetic, and show in a stack that shares no code with JAX. | E01 | Supported by E01 on SKaiNET 0.67.0. The fixed forms of 0.68.0 remove the first defect in the same stack.
 | H2 | A probability-weighted zero-sum rule on the backward pass of softmax and log-softmax (`g - q * sum(g)`) gives the training behaviour of the fixed cross-entropy, where the uniform projection does not. | E05, E06 | Not started.
 | H3 | A compiler that may reorder floating point undoes the fixed form unless the kernel is written against it. | E14 | *Supported* for Apple clang 21 on arm64. With `-ffast-math`, and with its regrouping options alone, the fixed form written as the formula reads is exactly zero from a margin of 15.3, the same as the standard form. A variant that stores the largest entry by itself is not affected. Other compilers: in CI, not yet in the report.
-| H4 | One Kotlin source shows a different defect on each target. | E01, E02, E13 | *Supported* for SKaiNET 0.67.0, five targets. JVM and wasmJs agree in every bit. macosArm64 and the iOS simulator agree with each other in every bit, and differ from the JVM in two values of E02 by one rounding step. JS: log-softmax is zero from a margin of 34.3 instead of 15.3, and the gradient of the cross-entropy is wrong by a factor of two before it is zero from 17.8.
-| H5 | The fixed form can be stated in StableHLO without an arg-max and survives IREE in f32, f16 and bf16. | E04 | The standard form of 0.67.0 is measured through IREE and shows the cliffs of the paper. The fixed form: not measured, no release yet.
+| H4 | One Kotlin source shows a different defect on each target. | E01, E02, E13 | *Supported* for SKaiNET 0.67.0, five targets. JVM and wasmJs agree in every bit. macosArm64 and the iOS simulator agree with each other in every bit, and differ from the JVM in two values of E02 by one rounding step. JS: log-softmax is zero from a margin of 34.3 instead of 15.3, and the gradient of the cross-entropy is wrong by a factor of two before it is zero from 17.8. With the fixed forms of 0.68.0 the differences shrink to rounding: JVM, wasmJs, macosArm64 and the iOS simulator agree in every bit of E01, E02, E03 and E13; JS differs from them in single values by one rounding step and has the same margins, except that log-softmax is inaccurate from 95.8 instead of 94.8.
+| H5 | The fixed form can be stated in StableHLO without an arg-max and survives IREE in f32, f16 and bf16. | E04 | *Supported* for the forward pass. The standard form of 0.67.0 shows the cliffs of the paper through IREE. The form exported by 0.68.0 is exactly zero from a margin of 86.8 in fp32 and bf16 (exponent underflow) and 16.8 in fp16, where each exponential underflows one step before the reference rounds to zero (17.8). The gradient: not measured, SKaiNET does not export a backward pass.
 | H6 | The second defect cannot be fixed behind an interface that takes probabilities; it needs the teacher's logits. | E01, E09 | Argued in NOTES; not yet measured.
-| H8 | The loss must be defined for a logit of minus infinity (the input of the paper's erratum). | E03 | SKaiNET 0.67.0 and its current development branch return not-a-number for loss and gradient as soon as one logit is minus infinity. To be reported upstream.
-| H9 | The cliff is not a property of the margin alone: it depends on the size of the logits when the largest logit is added to the logarithm before it is subtracted. | E13, E04 | *Supported* for SKaiNET 0.67.0. With an offset on every logit, log-softmax of the CPU backend is zero from a margin of 15.3 (offset 0) down to 9.8 (offset 1024). The compiled module, which subtracts the largest logit first, is at 16.3 for every offset.
+| H8 | The loss must be defined for a logit of minus infinity (the input of the paper's erratum). | E03 | SKaiNET 0.67.0 and 0.68.0 return not-a-number for loss and gradient as soon as one logit is minus infinity, on every target. Fixed in SKaiNET #1663 (merged after 0.68.0): to be measured with the next release.
+| H9 | The cliff is not a property of the margin alone: it depends on the size of the logits when the largest logit is added to the logarithm before it is subtracted. | E13, E04 | *Supported* for SKaiNET 0.67.0. With an offset on every logit, log-softmax of the CPU backend is zero from a margin of 15.3 (offset 0) down to 9.8 (offset 1024). The compiled module, which subtracts the largest logit first, is at 16.3 for every offset. With 0.68.0 neither the CPU backend on any target nor the compiled module is exactly zero for any offset (margins up to 39.3).
 | H7 | A reference library cannot be the oracle for this class of defect. | E01 | PyTorch 2.3.1 shows both defects (measured for skainet-ground-truth suites TS-021 and TS-022).
 |===

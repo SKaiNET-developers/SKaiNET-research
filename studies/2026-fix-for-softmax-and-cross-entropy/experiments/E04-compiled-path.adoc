@@ -17,7 +17,9 @@ FP32 and rounds once at the end, so it cannot show the cliff of a narrow type. T
 is the only place in the SKaiNET ecosystem where the bf16 claim of the paper can be measured.
 
 SKaiNET 0.67.0 exports log-softmax as `(z - z_max) - log(sum of exp(z - z_max))`, which is the
-standard form the paper describes.
+standard form the paper describes. SKaiNET 0.68.0 exports the fixed form without an arg-max:
+`(z - z_max) - (log n + log1p(s / n))`, with `n` the number of entries equal to `z_max` and `s` the
+sum of the exponentials of the others.
 
 == What the runner adds
 

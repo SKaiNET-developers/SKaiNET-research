@@ -37,6 +37,12 @@ So the defect of the paper is not a property of a source text. The same lines ha
 $15.3$ or at $34.3$, and a gradient that is zero or wrong by a factor of two, depending on what
 the target does with a 32-bit float.
 
+With the fixed forms of 0.68.0 the targets nearly agree. The JVM, WebAssembly and the two native
+binaries give the same bits for every value of E01, E02, E03 and E13. JavaScript differs from
+them in single values by one rounding step; its margins are those of the other targets, except
+that log-softmax is inaccurate from $95.8$ instead of $94.8$, at the end of the subnormal range.
+A form that does not lose the small term leaves the target little to round differently.
+
 \subsection{The compiled path: StableHLO and IREE (E04)}
 
 \skainet{} exports a traced computation to StableHLO, and IREE compiles that for a processor. The
@@ -66,7 +72,27 @@ release, $15.3$ (Table~\ref{tab:e02}). The export subtracts $z_{\max}$ first; th
 logarithm to $z_{\max}$ first. One operation of one framework in one release has two cliffs,
 depending on whether it is run or compiled.
 
-Only the forward pass is measured: \skainet{} does not export a backward pass to StableHLO.
+Release 0.68.0 exports log-softmax in the fixed form without an arg-max: it counts the $n$
+entries equal to $z_{\max}$ and subtracts $\log n + \operatorname{log1p}(s/n)$
+(Section~\ref{sec:reimplementation}). Through the same path (Table~\ref{tab:e04after}), fp32 and
+bf16 are exactly zero only from a margin of $86.8$, where the exponentials fall below the smallest
+normal float32 and the module returns zero for them; the paper puts the end of the fixed forms at
+exponent underflow, a margin of about $88$, and bf16 has the exponent range of fp32. Both are
+accurate up to there. In fp16 the value is exactly zero from $16.8$, one step of the sweep before
+the reference itself rounds to zero: each exponential underflows before the two are added. The
+fp16 values are inaccurate from $11.8$, where they are subnormal.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \generated{e04-compiled-skainet-0.68.0}
+  \caption{Table~\ref{tab:e04} with \skainet{} 0.68.0, which exports the fixed form.}
+  \label{tab:e04after}
+\end{table}
+
+So the fixed form survives the compiler of IREE in all three float types, as far as a forward
+pass shows it. Only the forward pass is measured: \skainet{} does not export a backward pass to
+StableHLO.
 
 \subsection{The cliff depends on the size of the logits (E13)}
 
@@ -95,6 +121,18 @@ So the cliff of a ``standard'' implementation is not one number per float type. 
 which of two orders of subtraction the implementation uses, and for one of them on the size of
 the logits. With that order, a classifier whose logits have drifted to a few hundred loses the gradient at a
 margin of $11$, not $16.6$.
+
+With 0.68.0 the dependence is gone. Neither the CPU backend, on any of the five targets, nor the
+compiled module is exactly zero for any offset within the sweep, margins up to $39.3$
+(Table~\ref{tab:e13after}).
+
+\begin{table}[ht]
+  \centering
+  \small
+  \generated{e13-logit-size-skainet-0.68.0}
+  \caption{Table~\ref{tab:e13} with \skainet{} 0.68.0. $> 39.31$: never exactly zero in the sweep.}
+  \label{tab:e13after}
+\end{table}
 
 \subsection{A compiler undoes the fixed form (E14)}
 
