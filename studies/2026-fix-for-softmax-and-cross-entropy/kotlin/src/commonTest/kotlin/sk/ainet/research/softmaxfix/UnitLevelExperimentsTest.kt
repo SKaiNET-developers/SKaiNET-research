@@ -53,4 +53,18 @@ class UnitLevelExperimentsTest {
         assertEquals(listOf(0.5f, -0.5f, -0.5f), logits.take(3))
         assertEquals(listOf(50f, -50f, -50f), logits.takeLast(3))
     }
+
+    @Test
+    fun the_loss_variants_have_their_cases() {
+        val records = E05LossVariants.run(RunContext())
+        assertEquals(
+            LossVariant.all.flatMap { listOf("${it.id}_loss", "${it.id}_gradient") },
+            records.map { it.case },
+        )
+        // At the smallest gap the variants of cross-entropy agree with each other to rounding.
+        val atTarget = LossVariant.all.filter { it != LossVariant.StableMax }.map { variant ->
+            (records.first { it.case == "${variant.id}_gradient" }.values.getValue("atTarget") as FloatArray)[0]
+        }
+        assertTrue(atTarget.all { kotlin.math.abs(it - atTarget[0]) <= 1e-6f }, "gradients at the target: $atTarget")
+    }
 }

@@ -1,0 +1,39 @@
+= E05: the loss variants
+
+Source: `kotlin/src/commonMain/kotlin/sk/ainet/research/softmaxfix/E05LossVariants.kt`, the
+variants in `LossVariants.kt`.
+
+== What
+
+The losses that Section 6 of the paper compares, written as study code on the tensor operations
+of SKaiNET, each over the rows of the margin sweep of E02 (`(g/2, -g/2, -g/2)`, target 0), in
+FP32. Before a variant trains a model (E06), this shows that it computes what its definition says,
+and where it stops doing so.
+
+[cols="2,5",options="header"]
+|===
+| Variant | Definition
+| `standard` | `optax.softmax_cross_entropy` with automatic differentiation: value `-log_softmax(z)_t`, gradient `softmax(z) - onehot`
+| `fixed` | the fixed cross-entropy of the paper (Eq. 6-7): value `softplus(-m)` with `m = z_t - LSE_{j != t}(z_j)`; gradient `q_j` at another class, minus their sum at the target
+| `skainet` | `CrossEntropyLoss` of SKaiNET: the standard loss with the corrected backward rule of log-softmax, `g - q * sum(g)` (0.68.0)
+| `uniform_projection` | the standard form with its gradient projected uniformly, `g - mean(g)` (Liu et al. 2026)
+| `stablemax` | cross-entropy over StableMax (Prieto et al. 2025): `s(x) = x + 1` for `x >= 0`, `1 / (1 - x)` for `x < 0`, in place of the exponential
+|===
+
+`standard`, `fixed` and `uniform_projection` write out their value and gradient and set the
+gradient with `stopGradient`, so each has exactly the gradient of its definition, also where that
+gradient is wrong. `skainet` and `stablemax` have the gradient the tape derives.
+
+Per variant two cases: `<variant>_loss`, the value of every row, and `<variant>_gradient`, the
+gradient at the target (`atTarget`) and at another class (`atOther`).
+
+== Reference
+
+Cross-entropy itself for the four variants of cross-entropy: a variant changes how it is computed,
+not what. StableMax is another function; its reference is `SoftmaxOracle.stableMaxCrossEntropy`.
+The runner adds the fields of E02: `collapseMargin`, `firstInaccurateMargin`, `underflowMargin`.
+
+== Result files
+
+`results/E05/skainet-<version>/<target>/fp32/records.jsonl`, on the five targets of E01. SKaiNET
+0.68.0 and later: `fixed` needs `log1p` and `stopGradient`.

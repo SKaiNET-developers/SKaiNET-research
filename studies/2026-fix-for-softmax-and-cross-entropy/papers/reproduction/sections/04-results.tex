@@ -129,4 +129,32 @@ longer forms its zeros as $x \cdot 0$; both changes were merged after 0.68.0
   \label{tab:e03after}
 \end{table}
 
+\paragraph{The loss variants.} Section~6 of the paper compares its fixed cross-entropy with the
+standard form, a uniform zero-sum projection of the gradient \citep{liu2026} and StableMax
+\citep{prieto2025}. E05 writes each as study code on the tensor operations of \skainet{}
+and runs it over the sweep of E02, together with \skainet{}'s own cross-entropy
+(Table~\ref{tab:e05}). The standard form loses value and gradient at a margin of $16.3$, as in
+0.67.0. The fixed form of the paper and the corrected backward rule of \skainet{} are
+indistinguishable: both are accurate up to the margin where the reference becomes subnormal. The
+uniform projection is never zero, but past the cliff the target receives exactly $1/K$ of its
+gradient, a third with three classes: the mean of the gradient is spread over all classes instead
+of given to the one that lost it. StableMax has no cliff in the sweep; its value and gradient lose
+single digits, a relative error of up to $3.3 \cdot 10^{-4}$, from a margin of $62.8$, through
+cancellation in $\log s_t - \log \sum_j s_j$.
+
+On JS the standard form written as separate operations is zero from $16.3$, as on the other
+targets. The cliff of $34.3$ that 0.67.0 shows on JS (Table~\ref{tab:e02}) is a property of its
+fused kernel, which keeps intermediate values in double precision; operations that each return a
+float32 round between each other.
+
+\begin{table}[ht]
+  \centering
+  \footnotesize\setlength{\tabcolsep}{4pt}
+  \generated{e05-loss-variants-skainet-0.68.0}
+  \caption{The loss variants over the sweep of E02 with \skainet{} 0.68.0, FP32, by target. A
+    dash: never in the sweep (margins up to $99.3$). The reference of every variant of
+    cross-entropy is cross-entropy; that of StableMax is its own.}
+  \label{tab:e05}
+\end{table}
+
 \emph{The training experiments: \notmeasured.}
