@@ -84,4 +84,16 @@ class SoftmaxOracleTest {
         val q = SoftmaxOracle.softmax(row(3f, 3f, 3f, 3f))
         q.forEach { assertClose(BigDecimal("0.25"), it, 45, "uniform") }
     }
+
+    @Test
+    fun stableMax_cross_entropy_by_hand() {
+        // s(2) = 3, s(0) = 1, s(-1) = 1/2; the sum is 9/2.
+        val (value, gradient) = SoftmaxOracle.stableMaxCrossEntropy(row(2f, 0f, -1f), 0)
+        assertClose(BigMath.ln(BigDecimal("1.5")), value, 45, "value ln(9/2) - ln 3")
+        // s'(2) = 1, s'(0) = 1, s'(-1) = 1/4: (2/9 - 1/3, 2/9, 1/18).
+        val third = BigDecimal.ONE.divide(BigDecimal(3), java.math.MathContext(60))
+        assertClose(BigDecimal(2).divide(BigDecimal(9), java.math.MathContext(60)).subtract(third), gradient[0], 45, "gradient at the target")
+        assertClose(BigDecimal(2).divide(BigDecimal(9), java.math.MathContext(60)), gradient[1], 45, "gradient at 0")
+        assertClose(BigDecimal.ONE.divide(BigDecimal(18), java.math.MathContext(60)), gradient[2], 45, "gradient at -1")
+    }
 }

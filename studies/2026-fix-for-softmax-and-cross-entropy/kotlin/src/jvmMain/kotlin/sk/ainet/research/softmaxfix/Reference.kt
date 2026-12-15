@@ -29,6 +29,7 @@ object Reference {
         E13LogitSize.id -> logitSize(record)
         E14Compiler.ID -> marginSweep(record)
         E03EdgeCases.id -> edgeCase(record)
+        E05LossVariants.id -> lossVariant(record)
         else -> record
     }
 
@@ -145,6 +146,14 @@ object Reference {
             else -> error("E02 has no reference for the case '${record.case}'")
         }
 
+        return record.copy(values = record.values + sweepAnalysis(record, margins, series))
+    }
+
+    /**
+     * The fields that [marginSweep] adds, for the series of a record: series name → the reference
+     * of each row.
+     */
+    private fun sweepAnalysis(record: ResultRecord, margins: List<Double>, series: Map<String, List<BigDecimal>>): Map<String, Any?> {
         val added = LinkedHashMap<String, Any?>()
         added["margins"] = margins
         for ((name, expected) in series) {
@@ -159,7 +168,35 @@ object Reference {
             added["underflowMargin$suffix"] = firstMargin { asFloat[it] == 0f }
             added["notANumber$suffix"] = measured.any { it.isNaN() }
         }
-        return record.copy(values = record.values + added)
+        return added
+    }
+
+    // ---------------------------------------------------------------- E05
+
+    /**
+     * A loss variant over the sweep, with the fields of [marginSweep]. The reference of every
+     * variant of cross-entropy is cross-entropy itself: a variant changes how it is computed, not
+     * what. StableMax is another function and has its own.
+     */
+    private fun lossVariant(record: ResultRecord): ResultRecord {
+        val variant = LossVariant.all.firstOrNull { record.case.startsWith(it.id + "_") }
+            ?: error("E05 has no variant for the case '${record.case}'")
+        val quantity = record.case.removePrefix(variant.id + "_")
+        val rows = plainFloats(record, "gaps").map { g ->
+            val half = BigMath.exact(g).divide(BigDecimal(2))
+            listOf(half, half.negate(), half.negate())
+        }
+        val margins = rows.map { SoftmaxOracle.margin(it, 0).toDouble() }
+        val references: List<Pair<BigDecimal, List<BigDecimal>>> = rows.map { row ->
+            if (variant == LossVariant.StableMax) SoftmaxOracle.stableMaxCrossEntropy(row, 0)
+            else SoftmaxOracle.crossEntropy(row, 0) to SoftmaxOracle.crossEntropyGradient(row, 0)
+        }
+        val series = when (quantity) {
+            "loss" -> mapOf("measured" to references.map { it.first })
+            "gradient" -> mapOf("atTarget" to references.map { it.second[0] }, "atOther" to references.map { it.second[1] })
+            else -> error("E05 has no quantity '$quantity'")
+        }
+        return record.copy(values = record.values + mapOf("variant" to variant.id) + sweepAnalysis(record, margins, series))
     }
 
     // ---------------------------------------------------------------- E04

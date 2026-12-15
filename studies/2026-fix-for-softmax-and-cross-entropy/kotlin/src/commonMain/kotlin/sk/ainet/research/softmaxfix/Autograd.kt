@@ -29,8 +29,11 @@ internal fun recordingContext(): DefaultGraphExecutionContext {
 
 internal fun Tensor<*, *>.floats(): FloatArray = data.copyToFloatArray()
 
-/** A value and the gradient of its sum with respect to the input. */
-internal class ValueAndGradient(val value: FloatArray, val gradient: FloatArray)
+/**
+ * What [differentiate] computed: [result], the values the function returned; [value], their sum;
+ * [gradient], the gradient of the sum with respect to the input.
+ */
+internal class ValueAndGradient(val value: FloatArray, val gradient: FloatArray, val result: FloatArray)
 
 /**
  * Runs [function] on logits of [shape] in FP32, and differentiates the sum of its result with
@@ -43,14 +46,16 @@ internal fun differentiate(
 ): ValueAndGradient {
     val context = recordingContext()
     val x = context.fromFloatArray<FP32, Float>(shape, FP32::class, logits.copyOf()).withRequiresGrad()
+    var output: Tensor<FP32, Float>? = null
     val (tape, result) = context.record {
         val y = context.function(x)
+        output = y
         y.ops.sum(y, null)
     }
     val value = result.floats()
     (tape as DefaultGradientTape).computeGradients(targets = listOf(result), sources = listOf(x))
     val gradient = requireNotNull(x.grad) { "The tape gave the logits no gradient" }.floats()
-    return ValueAndGradient(value, gradient)
+    return ValueAndGradient(value, gradient, requireNotNull(output).floats())
 }
 
 /** [differentiate] for one row of logits, `[1, C]`. */
