@@ -3,7 +3,7 @@
 kotlin = "2.4.21"
 # The released SKaiNET version every study builds against. A result in a paper names the
 # version it was measured with; a study that compares versions sets its own in its build file.
-skainet = "0.67.0"
+skainet = "0.68.0"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
