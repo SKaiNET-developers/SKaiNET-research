@@ -85,10 +85,15 @@ class Tables(private val study: Path, private val resultSet: String, private val
             "cross_entropy_gradient" to "gradient of cross-entropy",
             "soft_target_cross_entropy_gradient_near" to "gradient, student near teacher",
             "soft_target_cross_entropy_gradient_equal" to "gradient, student equal to teacher",
+            "distillation_loss_near" to "distillation, student near teacher",
+            "distillation_gradient_near" to "gradient of distillation, near",
+            "distillation_loss_equal" to "distillation, student equal to teacher",
+            "distillation_gradient_equal" to "gradient of distillation, equal",
         )
         val table = LatexTable(listOf("Quantity", "Entry", "SKaiNET, FP32", "Reference", "Defect"), alignment = "lrrrl")
         for ((case, name) in names) {
-            val record = records.first { it.case == case }
+            // DistillationLoss is in SKaiNET 0.68.0 and later; the records of 0.67.0 have no such case.
+            val record = records.firstOrNull { it.case == case } ?: continue
             val measured = Reference.floats(record, "measured")
             val expected = numbers(record, "expected")
             for (k in measured.indices) {

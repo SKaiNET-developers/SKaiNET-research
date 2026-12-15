@@ -1,7 +1,8 @@
 \section{Limitations}
 
 This draft measures two releases of \skainet: 0.67.0 before the fix and 0.68.0 with it. The fix
-for a logit of $-\infty$ and the loss that takes the teacher's logits are not measured yet. Only
+for a logit of $-\infty$ is not measured yet, and the loss that takes the teacher's logits only at
+the worked example, at temperature~$1$. Only
 the forward pass is measured on the compiled path, and the compiled path on x86\_64 only with
 0.68.0, in CI. No training experiment of
 the paper has been repeated yet. The sweeps have three classes and a step of $0.5$ in the margin. The compiler experiment has one

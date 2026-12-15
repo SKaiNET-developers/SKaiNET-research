@@ -72,7 +72,8 @@ object Reference {
      *   exactly zero although its reference is not, and `"inaccurate"` for anything else.
      */
     private fun workedExample(record: ResultRecord): ResultRecord {
-        val softTarget = record.case.startsWith("soft_target")
+        // Both forms of the soft target: probabilities (the defect) and logits (the fix).
+        val softTarget = record.case.startsWith("soft_target") || record.case.startsWith("distillation")
         val logits = exact(if (softTarget) floats(record, "logits") else plainFloats(record, "logits"))
         val measured = floats(record, "measured")
         val first = listOf(BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO)
@@ -90,6 +91,10 @@ object Reference {
                 // which is the gradient of the divergence at temperature 1.
                 SoftmaxOracle.distillation(logits, exact(plainFloats(record, "teacherLogits")), BigDecimal.ONE).second
             }
+            "distillation_loss_near", "distillation_loss_equal" ->
+                listOf(SoftmaxOracle.distillation(logits, exact(plainFloats(record, "teacherLogits")), BigDecimal.ONE).first)
+            "distillation_gradient_near", "distillation_gradient_equal" ->
+                SoftmaxOracle.distillation(logits, exact(plainFloats(record, "teacherLogits")), BigDecimal.ONE).second
             else -> error("E01 has no reference for the case '${record.case}'")
         }
         return record.copy(values = record.values + compare(measured, expected, softTarget))

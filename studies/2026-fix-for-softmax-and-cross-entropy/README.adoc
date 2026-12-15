@@ -45,7 +45,8 @@ two released SKaiNET versions, 0.67.0 with both defects and 0.68.0 with the fix:
 the margin, `E03` edge cases, `E13` the cliff against the size of the logits. `E04` runs the sweep through
 StableHLO and IREE in fp32, fp16 and bf16; `E14` puts the fixed form through a C compiler with and
 without fast-math. With 0.68.0 the first defect is gone on every target and through IREE; the
-second is measured only for the loss that takes probabilities, which keeps it by design.
+loss that takes probabilities keeps the second by design, and `DistillationLoss`, which takes the
+teacher's logits, has a gradient of exactly zero at equal logits on every target.
 The training experiments are not started.
 
 == Run
@@ -60,3 +61,7 @@ The training experiments are not started.
 ./gradlew :studies:2026-fix-for-softmax-and-cross-entropy:run -PskainetVersion=<version>   # another SKaiNET release
 make -C studies/2026-fix-for-softmax-and-cross-entropy/papers/reproduction        # the report
 ----
+
+The study is built against SKaiNET 0.68.0 or later: E01 calls `DistillationLoss`, which 0.67.0 does
+not have. To run the experiments with 0.67.0 again, check out the commit named in the
+`environment.json` of its results, or any commit up to `4c9a5a6`, and pass `-PskainetVersion=0.67.0`.

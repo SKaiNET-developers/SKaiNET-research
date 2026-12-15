@@ -1,6 +1,7 @@
 package sk.ainet.research.softmaxfix
 
 import sk.ainet.lang.nn.loss.CrossEntropyLoss
+import sk.ainet.lang.nn.loss.DistillationLoss
 import sk.ainet.lang.nn.loss.Reduction
 import sk.ainet.lang.tensor.Shape
 import sk.ainet.lang.types.FP32
@@ -15,7 +16,8 @@ import sk.ainet.research.kit.bits
  *
  * Softmax collapse: logits `(9, −9, −9)` with target 0, a margin of 17.3, above the FP32 cliff of
  * 16.6. Softmax cancellation: a student at `(2, 1, 0) + (−1e-7, 1e-7, 0)` and at `(2, 1, 0)`
- * against a teacher at `(2, 1, 0)`, with the teacher's probabilities as targets.
+ * against a teacher at `(2, 1, 0)`, with the teacher's probabilities as targets; and the fix of the
+ * second defect, `DistillationLoss`, which takes the teacher's logits (SKaiNET 0.68.0 and later).
  *
  * A record holds what was computed. The JVM runner adds the value of the high-precision
  * reference and the error.
@@ -77,6 +79,17 @@ object E01WorkedExamples : Experiment {
                 "soft_target_cross_entropy_gradient_$case",
                 mapOf("logits" to student, "logitsBits" to student.bits(), "teacherLogits" to teacherLogits) + measured(soft.gradient),
             )
+        }
+
+        // The fix of softmax cancellation: the teacher as logits, at temperature 1.
+        for ((case, student) in listOf("near" to studentNearLogits, "equal" to teacherLogits)) {
+            val distillation = differentiate(student) { logits ->
+                val teacher = fromFloatArray<FP32, Float>(Shape(1, 3), FP32::class, teacherLogits.copyOf())
+                DistillationLoss().forward(logits, teacher, this, Reduction.SUM)
+            }
+            val inputs = mapOf("logits" to student, "logitsBits" to student.bits(), "teacherLogits" to teacherLogits)
+            records += record("distillation_loss_$case", inputs + measured(distillation.value))
+            records += record("distillation_gradient_$case", inputs + measured(distillation.gradient))
         }
         return records
     }

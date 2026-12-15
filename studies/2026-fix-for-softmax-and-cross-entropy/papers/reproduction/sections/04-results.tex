@@ -88,7 +88,17 @@ loss and the gradient at the target are no longer zero; each is within a relativ
 $3.1 \cdot 10^{-8}$ of the reference on every target (Table~\ref{tab:e01after}). The second worked
 example is unchanged in kind: the loss that takes probabilities still has a gradient that is not
 zero at equal logits. That is intended. \skainet{} leaves this loss as it is and puts the fix in a
-loss that takes the teacher's logits, which E01 does not call yet.
+loss that takes the teacher's logits, \code{DistillationLoss}. With the same student and teacher,
+at temperature~$1$, its gradient is exactly zero at equal logits, and near them it is within a
+relative error of $1.2 \cdot 10^{-7}$ of the reference, where the loss that takes probabilities is
+off by up to $80\,\%$. The four targets other than JS agree in every bit; JS differs by rounding.
+
+The value of \code{DistillationLoss} near equal logits is $0$, where the reference is $5.2 \cdot
+10^{-15}$. It is computed as $\operatorname{log1p}(\sum_k p_k \operatorname{expm1}(d_k))$, and for a
+student this close to the teacher the terms of the sum cancel to rounding noise, which is clamped
+at zero. The table marks the row as cancellation. It does not touch the gradient, which is set on
+its own; a value that resolves such small divergences would need the second-order term of the
+sum, $\tfrac12 \sum_k p_k d_k^2$, computed without the first.
 
 \begin{table}[ht]
   \centering

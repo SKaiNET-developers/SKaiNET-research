@@ -30,6 +30,21 @@ Softmax cancellation (Section 3): teacher `(2, 1, 0)`; `CrossEntropyLoss` with
 | `soft_target_cross_entropy_gradient_equal` | `(2, 1, 0)`
 |===
 
+The fix of softmax cancellation, `DistillationLoss` at temperature 1, with the teacher's logits
+instead of its probabilities, for the same two students. In SKaiNET 0.68.0 and later only.
+
+[cols="2,3",options="header"]
+|===
+| Case | Quantity
+| `distillation_loss_near`, `distillation_loss_equal` | the value, `KL(p ‖ q)`
+| `distillation_gradient_near`, `distillation_gradient_equal` | its gradient, `q - p`
+|===
+
+The value is computed as `log1p(sum(p * expm1(d)))` and clamped at zero from below. For a student
+this close to the teacher, the sum is rounding noise: the reference of the near case is
+`5.2e-15`, far below what the float32 terms of the sum resolve. The measured zero is recorded as
+it is, with the defect `cancellation`; the gradient does not depend on the value.
+
 == Reference
 
 `common/oracle` (`SoftmaxOracle`), decimal arithmetic with 50 digits, from the float32 inputs.
