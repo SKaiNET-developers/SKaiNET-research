@@ -35,6 +35,8 @@ class UnitLevelExperimentsTest {
                 "log_softmax", "softmax", "log_softmax_sum_gradient", "softmax_first_entry_gradient",
                 "cross_entropy_loss", "cross_entropy_gradient",
                 "soft_target_cross_entropy_gradient_near", "soft_target_cross_entropy_gradient_equal",
+                "distillation_loss_near", "distillation_gradient_near",
+                "distillation_loss_equal", "distillation_gradient_equal",
             ),
             records.map { it.case },
         )
