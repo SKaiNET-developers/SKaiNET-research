@@ -8,6 +8,7 @@ their state in \code{CLAIMS.adoc} of the study. This draft covers six experiment
   \item[E01] The two worked examples of the paper (its Sections 2 and 3).
   \item[E02] A sweep of the margin from $0.3$ to $99.3$: where the gradient at the target is lost.
   \item[E03] Edge cases: equal largest logits, logits of $-\infty$, another class dimension.
+  \item[E05] The loss variants of the paper's comparison over the sweep of E02, with 0.68.0 only.
   \item[E04] The sweep of E02 for log-softmax through StableHLO and IREE, in fp32, fp16 and bf16, with both releases.
   \item[E13] The sweep with an offset on every logit: the cliff against the size of the logits.
   \item[E14] Four forms of log-softmax in C under a compiler, with and without fast-math.

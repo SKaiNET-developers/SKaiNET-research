@@ -7,6 +7,7 @@ val experiments: List<Experiment> = listOf(
     E01WorkedExamples,
     E02MarginSweep,
     E03EdgeCases,
+    E05LossVariants,
     E13LogitSize,
 )
 
@@ -18,5 +19,6 @@ val unitLevelExperiments: List<Experiment> = listOf(
     E01WorkedExamples,
     E02MarginSweep,
     E03EdgeCases,
+    E05LossVariants,
     E13LogitSize,
 )

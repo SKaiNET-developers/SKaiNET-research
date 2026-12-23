@@ -66,6 +66,7 @@ class Tables(private val study: Path, private val resultSet: String, private val
         write("e01-targets", "results/E01/$resultSet/*/fp32/records.jsonl", workedExamplesByTarget())
         write("e02-cliffs", "results/E02/$resultSet/*/fp32/records.jsonl", cliffs())
         write("e03-edge-cases", "results/E03/$resultSet/*/fp32/records.jsonl", edgeCases())
+        write("e05-loss-variants", "results/E05/$resultSet/*/fp32/records.jsonl", lossVariants())
         write("e04-compiled", "results/E04/$resultSet/${E04CompiledPath.TARGET_PREFIX}*/*/records.jsonl", compiled())
         write("e14-compiler", "results/E14/$resultSet/c-*/fp32/records.jsonl", compiler())
         write("e13-logit-size", "results/E13/$resultSet/*/fp32/records.jsonl and results/E04 (compiled)", logitSize())
@@ -141,6 +142,34 @@ class Tables(private val study: Path, private val resultSet: String, private val
                 fun margin(field: String): Any? = (record.values[field + suffix] as? Number)?.toDouble()
                 table.row(if (firstRow) name else "", shown(target), margin("collapseMargin"), margin("firstInaccurateMargin"), margin("underflowMargin"))
                 firstRow = false
+            }
+        }
+        return table
+    }
+
+    /**
+     * Where each loss variant loses its value and its gradient at the target. Targets with the
+     * same margins share a row.
+     */
+    private fun lossVariants(): LatexTable? {
+        val byTarget = records(E05LossVariants.id)
+        if (byTarget.isEmpty()) return null
+        val table = LatexTable(
+            listOf("Variant", "Quantity", "Targets", "Exactly zero from", "Inaccurate from", "Zero is right from"), alignment = "lllrrr",
+        )
+        val quantities = listOf(Triple("loss", "loss", ""), Triple("gradient", "gradient at the target", "AtTarget"))
+        for (variant in LossVariant.all) {
+            var firstRow = true
+            for ((quantity, name, suffix) in quantities) {
+                val case = "${variant.id}_$quantity"
+                val margins = byTarget.mapValues { (_, records) ->
+                    val record = records.first { it.case == case }
+                    listOf("collapseMargin", "firstInaccurateMargin", "underflowMargin").map { (record.values[it + suffix] as? Number)?.toDouble() }
+                }
+                for ((values, targets) in margins.entries.groupBy({ it.value }, { it.key })) {
+                    table.row(if (firstRow) variant.title else "", name, targets.joinToString(", ", transform = ::shown), *values.toTypedArray())
+                    firstRow = false
+                }
             }
         }
         return table

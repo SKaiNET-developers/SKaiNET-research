@@ -5,7 +5,7 @@ import java.math.MathContext
 import java.math.RoundingMode
 
 /**
- * Softmax, log-softmax, cross-entropy and distillation for one row of logits, with their
+ * Softmax, log-softmax, cross-entropy, distillation and StableMax for one row of logits, with their
  * gradients, in decimal arithmetic of [BigMath.DIGITS] digits. The inputs are the float32 or
  * float64 numbers a framework was given, taken exactly.
  *
@@ -67,6 +67,33 @@ public object SoftmaxOracle {
         val kl = p.indices.fold(BigDecimal.ZERO) { acc, k -> acc.add(p[k].multiply(logP[k].subtract(logQ[k], mc), mc), mc) }
         val value = temperature.multiply(temperature, mc).multiply(kl, mc)
         return value to p.indices.map { temperature.multiply(q[it].subtract(p[it], mc), mc) }
+    }
+
+    /**
+     * The function of StableMax (Prieto et al. 2025, arXiv:2501.04697) in place of the exponential:
+     * `s(x) = x + 1` for `x ≥ 0` and `1 / (1 − x)` for `x < 0`.
+     */
+    public fun stableMaxFunction(x: BigDecimal): BigDecimal =
+        if (x.signum() >= 0) x.add(BigDecimal.ONE, mc) else BigDecimal.ONE.divide(BigDecimal.ONE.subtract(x, mc), mc)
+
+    /** The derivative of [stableMaxFunction]: `1` for `x ≥ 0`, `1 / (1 − x)²` for `x < 0`. */
+    private fun stableMaxDerivative(x: BigDecimal): BigDecimal =
+        if (x.signum() >= 0) BigDecimal.ONE else BigDecimal.ONE.divide(BigDecimal.ONE.subtract(x, mc).pow(2, mc), mc)
+
+    /**
+     * Cross-entropy over StableMax: the value `−log(s(z_t) / Σ_j s(z_j))` and its gradient
+     * `s'(z_k) / Σ_j s(z_j) − [k = target] · s'(z_t) / s(z_t)` with respect to the logits.
+     */
+    public fun stableMaxCrossEntropy(logits: List<BigDecimal>, target: Int): Pair<BigDecimal, List<BigDecimal>> {
+        require(target in logits.indices) { "The target is one of the classes" }
+        val s = logits.map { stableMaxFunction(it) }
+        val sum = s.fold(BigDecimal.ZERO) { acc, v -> acc.add(v, mc) }
+        val value = BigMath.ln(sum).subtract(BigMath.ln(s[target]), mc)
+        val gradient = logits.mapIndexed { k, z ->
+            val share = stableMaxDerivative(z).divide(sum, mc)
+            if (k == target) share.subtract(stableMaxDerivative(z).divide(s[target], mc), mc) else share
+        }
+        return value to gradient
     }
 
     /** The margin of the paper: m = z_target − log Σ_{j ≠ target} e^{z_j}. Needs at least two classes. */
